@@ -1,0 +1,25 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  node_bundler = "esbuild"
+  # Los CVs y el perfil viven fuera de public/ y hay que meterlos en el bundle
+  # de las funciones para poder leerlos en tiempo de ejecución.
+  included_files = ["assets/**"]
+
+# `netlify dev` levanta Vite y las funciones juntos en el puerto 8888, así que
+# en local /api/* funciona sin proxy ni configuración extra.
+[dev]
+  command = "npm run dev"
+  targetPort = 5173
+  port = 8888
+  framework = "#custom"
+  autoLaunch = false
+
+# Fallback del SPA. Las funciones declaran su propia ruta con `export const
+# config = { path: '/api/...' }` y tienen prioridad sobre este redirect.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

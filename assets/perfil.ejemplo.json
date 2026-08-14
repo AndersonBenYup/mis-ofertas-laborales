@@ -1,0 +1,10 @@
+{
+  "nombre": "Anderson Benites",
+  "titular": "Desarrollador Full-stack con foco en React, TypeScript y Node.js",
+  "anosExperiencia": 3,
+  "tecnologias": ["React", "TypeScript", "Node.js", "PostgreSQL", "Tailwind CSS", "Git"],
+  "ubicacion": "Lima, Perú",
+  "disponibilidad": "Inmediata, abierto a remoto e híbrido",
+  "pretensionSalarial": "S/ 4,000 - S/ 5,500 mensuales",
+  "notasAdicionales": "Cuento con certificado único laboral y certificado de estudios vigentes. Inglés intermedio (lectura técnica fluida)."
+}

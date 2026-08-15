@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Acceso } from '@/components/Acceso'
+import { AvisoInstalar } from '@/components/AvisoInstalar'
 import * as api from '@/lib/api'
 import { clasificarTodas, esperaRespuesta } from '@/lib/clasificacion'
 import { Actualizaciones, type FiltroBandeja } from '@/pages/Actualizaciones'
@@ -24,8 +25,20 @@ interface Destino {
   visita: number
 }
 
+/**
+ * Pestaña de arranque.
+ *
+ * Los accesos directos del manifiesto (los que salen al mantener pulsado el
+ * icono en el móvil) abren `/?ir=respuestas` o `/?ir=ofertas`. Sin esto
+ * llevarían igualmente al inicio y no servirían de nada.
+ */
+function pestanaInicial(): Pestana {
+  const destino = new URLSearchParams(window.location.search).get('ir')
+  return destino === 'respuestas' || destino === 'ofertas' ? destino : 'resumen'
+}
+
 const DESTINO_INICIAL: Destino = {
-  pestana: 'resumen',
+  pestana: pestanaInicial(),
   filtroOfertas: 'nueva',
   filtroBandeja: 'pendientes',
   visita: 0,
@@ -271,6 +284,7 @@ function App() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-6 sm:px-6 sm:py-8">
+        <AvisoInstalar />
         {aviso && (
           <p className="animate-aparecer rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
             {aviso}

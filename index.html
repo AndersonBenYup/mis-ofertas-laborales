@@ -1,18 +1,32 @@
 <!doctype html>
-<html lang="es" class="dark">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- Tiñe la barra del navegador en el móvil del mismo violeta oscuro que
-         el fondo, para que la app no parezca una web dentro de un marco. -->
-    <meta name="theme-color" content="#0b0814" />
-    <meta name="color-scheme" content="dark" />
+
+    <title>Mis Ofertas Laborales</title>
     <meta
       name="description"
       content="Panel para seguir tus postulaciones y responder a los reclutadores."
     />
-    <title>Mis Ofertas Laborales</title>
+
+    <!-- Tiñe la barra del navegador en el móvil del mismo violeta oscuro que
+         el fondo, para que la app no parezca una web dentro de un marco. -->
+    <meta name="theme-color" content="#0b0814" />
+    <meta name="color-scheme" content="dark" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- iOS ignora el manifiesto: el icono y el modo pantalla completa de
+         «Añadir a pantalla de inicio» salen de estas cuatro etiquetas. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Ofertas" />
   </head>
   <body>
     <div id="root"></div>

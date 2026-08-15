@@ -1,0 +1,52 @@
+{
+  "name": "Mis Ofertas Laborales",
+  "short_name": "Ofertas",
+  "description": "Panel para seguir tus postulaciones y responder a los reclutadores con ayuda de Gemini.",
+  "lang": "es-PE",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "id": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0b0814",
+  "theme_color": "#0b0814",
+  "categories": ["productivity", "business"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Correos por responder",
+      "short_name": "Correos",
+      "description": "Abre la bandeja de respuestas pendientes",
+      "url": "/?ir=respuestas",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Ofertas nuevas",
+      "short_name": "Ofertas",
+      "description": "Abre las ofertas que aún no has revisado",
+      "url": "/?ir=ofertas",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

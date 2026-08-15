@@ -36,6 +36,20 @@
   framework = "#custom"
   autoLaunch = false
 
+# El service worker no puede cachearse: si el navegador sirve una copia vieja,
+# la app se queda congelada en la versión anterior y no hay forma de
+# actualizarla desde el servidor. Lo mismo con el manifiesto.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+    Content-Type = "application/manifest+json; charset=utf-8"
+
 # Fallback del SPA. Las funciones declaran su propia ruta con `export const
 # config = { path: '/api/...' }` y tienen prioridad sobre este redirect.
 [[redirects]]

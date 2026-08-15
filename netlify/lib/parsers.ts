@@ -238,16 +238,89 @@ function empresaDesdeRemitente(remitente: string, correo: string): string {
   return nombreVisible || dominio || 'Desconocida'
 }
 
-/** Detecta si el correo pide información al candidato. */
+/**
+ * Marcas donde acaba el mensaje de verdad y empieza el relleno: el hilo citado
+ * de correos anteriores y los pies de página automáticos.
+ */
+const FIN_DEL_MENSAJE = [
+  // Hilo citado.
+  /^\s*>/m,
+  /\bEl\s.{0,60}\bescribi[oó]:/i,
+  /\bOn\s.{0,60}\bwrote:/i,
+  /-{2,}\s*(Mensaje original|Original Message|Forwarded message)/i,
+  /_{10,}/,
+  // Pies automáticos.
+  /darte\s+de\s+baja/i,
+  /cancelar\s+(la\s+)?suscripci[oó]n/i,
+  /\bunsubscribe\b/i,
+  /si\s+no\s+deseas\s+recibir/i,
+  /este\s+(es\s+un\s+)?(correo|mensaje)\s+(es\s+)?autom[aá]tico/i,
+  /no\s+respondas?\s+a\s+este\s+(correo|mensaje)/i,
+  /pol[ií]tica\s+de\s+privacidad/i,
+]
+
+/**
+ * Recorta el texto al mensaje real, sin hilo citado ni pie de página.
+ *
+ * Sin esto la clasificación era ruido puro: los pies de los portales llevan
+ * frases como «¿No quieres recibir más correos?», y el hilo citado incluye lo
+ * que escribiste tú, así que casi todo acababa pareciendo una pregunta.
+ */
+export function cuerpoUtil(texto: string): string {
+  let corte = texto.length
+
+  for (const marca of FIN_DEL_MENSAJE) {
+    const encontrada = texto.search(marca)
+    if (encontrada >= 0 && encontrada < corte) corte = encontrada
+  }
+
+  return texto.slice(0, corte).trim()
+}
+
+/** Pronombres y verbos que delatan que la frase te interpela a ti. */
+const TE_INTERPELA =
+  /\b(tu|tus|te|ti|usted|tienes|puedes|podr[ií]as|cu[eé]ntanos|ind[ií]canos|conf[ií]rmanos|env[ií]anos|estar[ií]as|cu[aá]l\s+es|cu[aá]ndo|d[oó]nde|qu[eé]\s+(tal|te)|c[oó]mo)\b/i
+
+/**
+ * Detecta si el correo pide información al candidato.
+ *
+ * Antes bastaba con que hubiera un `?` en cualquier parte de los 4000
+ * caracteres, y eso lo cumple casi cualquier correo: una URL con `?utm_source`,
+ * un «¿Necesitas ayuda?» del pie... Ahora la pregunta tiene que estar en el
+ * cuerpo real y además dirigirse a ti.
+ */
 function pareceTenerPreguntas(texto: string): boolean {
-  if (texto.includes('?') || texto.includes('¿')) return true
-  return /(nos puedes? (indicar|confirmar|enviar)|podrías? (indicarnos|enviarnos|confirmarnos)|quedamos a la espera de tu|necesitamos que nos|adjunta|completa el siguiente)/i.test(
-    texto,
+  const util = cuerpoUtil(texto)
+
+  // Frases interrogativas del cuerpo real que además te interpelan.
+  for (const frase of util.split(/(?<=[.!?\n])/)) {
+    if ((frase.includes('?') || frase.includes('¿')) && TE_INTERPELA.test(frase)) return true
+  }
+
+  return /(nos puedes? (indicar|confirmar|enviar)|podr[ií]as? (indicarnos|enviarnos|confirmarnos)|quedamos a la espera de tu|necesitamos que nos|env[ií]anos tu|completa el siguiente)/i.test(
+    util,
   )
 }
 
+/**
+ * Dónde encaja el correo dentro de su conversación de Gmail.
+ *
+ * Se calcula mirando el hilo entero (ver `posicionEnHilo` en `sync.ts`), no el
+ * texto: es la única forma fiable de distinguir una respuesta de verdad de un
+ * envío automático que casualmente menciona una entrevista.
+ */
+export interface PosicionEnHilo {
+  /** El hilo tiene un correo tuyo ANTERIOR: esto es una respuesta a lo tuyo. */
+  esRespuesta: boolean
+  /** El hilo tiene un correo tuyo POSTERIOR: ya la contestaste. */
+  respondida: boolean
+}
+
 /** Convierte un correo de RRHH en una actualización de postulación. */
-export function construirActualizacion(mensaje: MensajeGmail): Actualizacion {
+export function construirActualizacion(
+  mensaje: MensajeGmail,
+  posicion: PosicionEnHilo = { esRespuesta: false, respondida: false },
+): Actualizacion {
   const remitente = cabecera(mensaje, 'From')
   const correoRemitente = extraerCorreo(remitente)
   const extracto = cuerpoTexto(mensaje).slice(0, 4000)
@@ -263,6 +336,8 @@ export function construirActualizacion(mensaje: MensajeGmail): Actualizacion {
     fecha: fechaDelMensaje(mensaje),
     extracto,
     tienePreguntas: pareceTenerPreguntas(extracto),
-    respondida: false,
+    respondida: posicion.respondida,
+    esRespuesta: posicion.esRespuesta,
+    enBandeja: (mensaje.labelIds ?? []).includes('INBOX'),
   }
 }

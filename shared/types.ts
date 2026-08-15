@@ -88,8 +88,28 @@ export interface Actualizacion {
   extracto: string
   /** `true` si el correo parece contener preguntas para el candidato. */
   tienePreguntas: boolean
-  /** `true` si ya se respondió desde la app. */
+  /**
+   * `true` si ya se respondió.
+   *
+   * Se marca solo cuando el hilo contiene un correo tuyo posterior a este, así
+   * que también cuenta lo que respondas desde Gmail, no solo desde la app.
+   */
   respondida: boolean
+  /**
+   * `true` si es una respuesta real dentro de una conversación tuya: el hilo
+   * contiene un correo tuyo anterior a este.
+   *
+   * Es la diferencia entre «RRHH te contestó» y «llegó un aviso automático que
+   * habla de entrevistas». Opcional porque los registros guardados antes de
+   * existir este campo no lo traen.
+   */
+  esRespuesta?: boolean
+  /**
+   * `true` si el correo está en la bandeja de entrada (etiqueta `INBOX`).
+   *
+   * Lo que archivas en Gmail deja de reclamar tu atención aquí también.
+   */
+  enBandeja?: boolean
   /**
    * `true` si se archivó a mano desde la bandeja.
    *

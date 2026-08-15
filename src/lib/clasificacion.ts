@@ -75,8 +75,16 @@ const BUZON_SIN_RESPUESTA = /(no-?reply|noreply|notificacion|no-?responder|donot
 const RECHAZO =
   /(no\s+(ha\s+sido|fuiste|has\s+sido|resultaste)\s+selecc)|(no\s+continuar[aá]s?)|(no\s+avanzar[aá]s?)|(otro\s+candidat)|(perfil\s+no\s+se\s+ajusta)|(no\s+se\s+ajusta\s+a\s+(lo\s+que|los\s+requisitos))|(lamentamos\s+(informar|comunicar))|(proceso\s+(ha\s+)?(finalizado|concluido|cerrado))|(en\s+esta\s+ocasi[oó]n\s+no)|(hemos\s+decidido\s+continuar\s+con)/i
 
+/**
+ * Citación a entrevista.
+ *
+ * Cada patrón exige contexto de convocatoria. Las versiones sueltas —`agendar`,
+ * `programar una `, `zoom`— daban falsos positivos constantes: «deberás
+ * programar una API» en la descripción de un puesto de desarrollo, o el enlace
+ * de Meet que va en la firma de media empresa.
+ */
 const ENTREVISTA =
-  /(entrevista)|(videollamada)|(video\s?llamada)|(agendar)|(agendemos)|(coordinar\s+(una\s+)?(reuni[oó]n|horario|llamada))|(disponibilidad\s+para\s+(una\s+)?(reuni[oó]n|entrevista|llamada))|(google\s+meet)|(\bzoom\b)|(microsoft\s+teams)|(nos\s+gustar[ií]a\s+conversar)|(programar\s+una\s+)/i
+  /(invitaci[oó]n\s+a\s+(la\s+)?entrevista)|(citaci[oó]n)|(te\s+(invitamos|citamos|convocamos))|(entrevista\s+(el|este|la\s+pr[oó]xima|t[eé]cnica|personal|inicial))|(agendar\s+(una\s+)?(entrevista|reuni[oó]n|llamada|videollamada))|(agendemos)|(coordinar\s+(una\s+)?(entrevista|reuni[oó]n|horario|llamada))|(disponibilidad\s+para\s+(una\s+)?(reuni[oó]n|entrevista|llamada))|(nos\s+gustar[ií]a\s+(conversar|conocerte))|(programar\s+(una\s+)?(entrevista|reuni[oó]n|llamada))/i
 
 /**
  * Deduce de qué va un correo.
@@ -118,12 +126,30 @@ export const clasificarTodas = (
  *
  * Es la pregunta que gobierna toda la pantalla de inicio: si es `true`, el
  * correo aparece en «Por hacer»; si no, es historial.
+ *
+ * La regla es la de tu bandeja, no la del texto: aquí solo entra un correo que
+ * te escribió una persona, que sigue sin contestar y que no es un descarte. Se
+ * apoya en el hilo de Gmail (`esRespuesta`, `respondida`) en vez de en las
+ * palabras del correo, porque un aviso automático puede hablar de entrevistas
+ * sin que nadie te haya respondido nada — y eso era justo lo que ensuciaba la
+ * lista.
+ *
+ * `enBandeja` es `undefined` en los registros antiguos: se tratan como que sí
+ * están en la bandeja para no esconder de golpe lo que ya estaba a la vista.
  */
-export const esperaRespuesta = (a: ActualizacionClasificada): boolean =>
-  !a.respondida &&
-  !a.archivada &&
-  RASGOS[a.tipo].respondible &&
-  (a.tipo === 'entrevista' || a.tipo === 'pregunta')
+export const esperaRespuesta = (a: ActualizacionClasificada): boolean => {
+  if (a.respondida || a.archivada) return false
+  if (a.enBandeja === false) return false
+  // Un `no-reply` no espera nada de ti, y un descarte no se contesta.
+  if (!RASGOS[a.tipo].respondible || a.tipo === 'rechazo') return false
+
+  // Una respuesta dentro de un hilo tuyo siempre cuenta: alguien te escribió.
+  if (a.esRespuesta) return true
+
+  // Sin hilo previo (RRHH que te escribe en frío, o registros antiguos sin el
+  // dato) hace falta que el correo pida algo de forma explícita.
+  return a.tipo === 'entrevista' || a.tipo === 'pregunta'
+}
 
 /** Ordena por urgencia y, dentro de la misma urgencia, por fecha descendente. */
 export const porUrgencia = (

@@ -8,8 +8,13 @@
 
 import type { Oferta, ResultadoSync } from '../../shared/types'
 import { opcional } from './env'
-import { listarMensajes, obtenerMensaje, type MensajeGmail } from './gmail'
-import { clasificar, construirActualizacion, extraerOfertas } from './parsers'
+import { listarMensajes, obtenerHilo, obtenerMensaje, type MensajeGmail } from './gmail'
+import {
+  clasificar,
+  construirActualizacion,
+  extraerOfertas,
+  type PosicionEnHilo,
+} from './parsers'
 import { agregarActualizaciones, agregarOfertas, guardarUltimaSync } from './store'
 
 /**
@@ -37,6 +42,33 @@ const ETIQUETAS_EXCLUIDAS = ['SENT', 'DRAFT', 'CHAT', 'SPAM', 'TRASH']
 
 const esCorreoPropio = (mensaje: MensajeGmail): boolean =>
   (mensaje.labelIds ?? []).some((etiqueta) => ETIQUETAS_EXCLUIDAS.includes(etiqueta))
+
+/**
+ * Sitúa un correo dentro de su conversación preguntando por el hilo entero.
+ *
+ * Un correo tuyo ANTERIOR en el hilo significa que esto es una respuesta de
+ * verdad a algo que mandaste; uno POSTERIOR, que ya lo contestaste (aunque lo
+ * hicieras desde Gmail y no desde la app).
+ *
+ * Si la consulta del hilo falla no se interrumpe la sincronización: se asume lo
+ * conservador —ni respuesta ni respondida— y el correo aparece igualmente.
+ */
+async function posicionEnHilo(mensaje: MensajeGmail): Promise<PosicionEnHilo> {
+  const fecha = Number(mensaje.internalDate ?? 0) || 0
+
+  try {
+    const hilo = await obtenerHilo(mensaje.threadId)
+    const mios = hilo.filter((m) => m.labelIds.includes('SENT'))
+
+    return {
+      esRespuesta: mios.some((m) => m.fecha < fecha),
+      respondida: mios.some((m) => m.fecha > fecha),
+    }
+  } catch (error) {
+    console.error(`[sync] no se pudo leer el hilo ${mensaje.threadId}:`, error)
+    return { esRespuesta: false, respondida: false }
+  }
+}
 
 /** Tope de correos por sincronización: cada alerta cuesta una llamada a Gemini. */
 const MAXIMO_POR_DEFECTO = 25
@@ -70,7 +102,7 @@ export async function sincronizar(): Promise<ResultadoSync> {
         console.error(`[sync] no se pudo extraer ofertas del mensaje ${id}:`, error)
       }
     } else {
-      actualizaciones.push(construirActualizacion(mensaje))
+      actualizaciones.push(construirActualizacion(mensaje, await posicionEnHilo(mensaje)))
     }
   }
 

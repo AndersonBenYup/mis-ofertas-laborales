@@ -144,6 +144,33 @@ export function obtenerMensaje(id: string): Promise<MensajeGmail> {
   return llamarGmail<MensajeGmail>(`/messages/${id}?format=full`)
 }
 
+/** Un mensaje del hilo, reducido a lo justo para situarlo en la conversación. */
+export interface MensajeDelHilo {
+  id: string
+  labelIds: string[]
+  /** Milisegundos desde epoch. `0` si Gmail no lo devuelve. */
+  fecha: number
+}
+
+/**
+ * Descarga los mensajes de un hilo, solo con etiquetas y fecha.
+ *
+ * Se pide `format=metadata` a propósito: basta para saber quién escribió qué y
+ * cuándo, y evita descargar los cuerpos —y los adjuntos— de toda la
+ * conversación, que es lo caro.
+ */
+export async function obtenerHilo(hiloId: string): Promise<MensajeDelHilo[]> {
+  const hilo = await llamarGmail<{ messages?: MensajeGmail[] }>(
+    `/threads/${hiloId}?format=metadata&metadataHeaders=From`,
+  )
+
+  return (hilo.messages ?? []).map((mensaje) => ({
+    id: mensaje.id,
+    labelIds: mensaje.labelIds ?? [],
+    fecha: Number(mensaje.internalDate ?? 0) || 0,
+  }))
+}
+
 /* -------------------------------------------------------------------------- */
 /*                          Utilidades sobre mensajes                         */
 /* -------------------------------------------------------------------------- */

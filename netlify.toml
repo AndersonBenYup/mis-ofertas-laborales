@@ -4,9 +4,28 @@
 
 [functions]
   node_bundler = "esbuild"
-  # Los CVs y el perfil viven fuera de public/ y hay que meterlos en el bundle
-  # de las funciones para poder leerlos en tiempo de ejecución.
-  included_files = ["assets/**"]
+
+# Los CVs y el perfil viven fuera de public/ y hay que meterlos en el bundle de
+# las funciones para poder leerlos en tiempo de ejecución.
+#
+# Se declaran función por función, y no en [functions], por dos motivos: las
+# ocho cargarían si no 3 MB de PDFs que casi ninguna abre (peor arranque en
+# frío), y en Windows las copias simultáneas del mismo PDF hacia el caché de
+# `netlify dev` chocan entre sí con EBUSY.
+#
+# `ofertas` importa de cv.ts solo `esPerfilValido`, que no lee del disco.
+
+[functions."cv"]
+  included_files = ["assets/cv/**"]
+
+[functions."postular"]
+  included_files = ["assets/cv/**"]
+
+[functions."responder"]
+  included_files = ["assets/cv/**"]
+
+[functions."borrador"]
+  included_files = ["assets/perfil.json"]
 
 # `netlify dev` levanta Vite y las funciones juntos en el puerto 8888, así que
 # en local /api/* funciona sin proxy ni configuración extra.

@@ -11,8 +11,24 @@ import { opcional, requerido } from './env'
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 
-/** Modelo por defecto: rápido y barato, suficiente para extraer y redactar. */
-const MODELO_POR_DEFECTO = 'gemini-2.5-flash'
+/**
+ * Modelo por defecto: rápido y barato, suficiente para extraer y redactar.
+ *
+ * Se eligió un modelo *lite* por la cuota del plan gratuito, no por capricho:
+ * una sincronización procesa hasta 25 correos y cada alerta cuesta una llamada,
+ * mientras que `gemini-3.7-flash` corta el free tier en 5 peticiones y devuelve
+ * 429. El lite aguanta el volumen y extrae ofertas igual de bien.
+ *
+ * Ojo también con los modelos viejos: Google los va cerrando a las cuentas
+ * nuevas — `gemini-2.5-flash` empezó a devolver 404 por eso. Si vuelve a pasar,
+ * mira qué acepta tu clave con:
+ *
+ *   curl -H "x-goog-api-key: $GEMINI_API_KEY" \
+ *     https://generativelanguage.googleapis.com/v1beta/models
+ *
+ * y ajusta esto o la variable GEMINI_MODEL.
+ */
+const MODELO_POR_DEFECTO = 'gemini-3.5-flash-lite'
 
 /** Subconjunto de OpenAPI que acepta Gemini en `responseSchema`. */
 export interface EsquemaGemini {
@@ -52,9 +68,14 @@ async function generar(
   const datos = (await respuesta.json()) as RespuestaGemini
 
   if (!respuesta.ok) {
-    throw new Error(
-      `Gemini ${respuesta.status}: ${datos.error?.message ?? 'error desconocido'}`,
-    )
+    const detalle = datos.error?.message ?? 'error desconocido'
+    // Un 404 aquí casi nunca es una ruta mal escrita: es el modelo, que Google
+    // retiró o cerró a las cuentas nuevas. Decirlo evita perseguir el error.
+    const pista =
+      respuesta.status === 404
+        ? ` — el modelo "${modelo()}" no está disponible para tu clave; cambia GEMINI_MODEL por uno vigente`
+        : ''
+    throw new Error(`Gemini ${respuesta.status}: ${detalle}${pista}`)
   }
   if (datos.promptFeedback?.blockReason) {
     throw new Error(`Gemini bloqueó la petición: ${datos.promptFeedback.blockReason}`)

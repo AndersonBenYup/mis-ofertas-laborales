@@ -8,16 +8,35 @@
 
 import type { Oferta, ResultadoSync } from '../../shared/types'
 import { opcional } from './env'
-import { listarMensajes, obtenerMensaje } from './gmail'
+import { listarMensajes, obtenerMensaje, type MensajeGmail } from './gmail'
 import { clasificar, construirActualizacion, extraerOfertas } from './parsers'
 import { agregarActualizaciones, agregarOfertas, guardarUltimaSync } from './store'
 
-/** Búsqueda por defecto: portales de empleo + asuntos típicos de RRHH. */
+/**
+ * Búsqueda por defecto: portales de empleo + asuntos típicos de RRHH.
+ *
+ * `-in:sent -in:draft` es imprescindible: las postulaciones que envía la propia
+ * app llevan asunto de postulación, así que sin excluirlas volverían a entrar
+ * como si fueran correos recibidos pendientes de responder.
+ */
 const CONSULTA_POR_DEFECTO = [
   '(from:linkedin.com OR from:computrabajo.com OR from:bumeran.com OR from:indeed.com',
   'OR subject:(postulación OR postulacion OR candidatura OR entrevista OR vacante OR "proceso de selección"))',
+  '-in:sent -in:draft -in:chat',
   'newer_than:14d',
 ].join(' ')
+
+/**
+ * Etiquetas que descartan un mensaje pase lo que pase.
+ *
+ * Duplica a propósito lo que ya filtra `CONSULTA_POR_DEFECTO`: `GMAIL_QUERY`
+ * puede sobrescribir la búsqueda entera desde las variables de entorno, y
+ * olvidarse ahí del `-in:sent` es fácil. Esto es la red de seguridad.
+ */
+const ETIQUETAS_EXCLUIDAS = ['SENT', 'DRAFT', 'CHAT', 'SPAM', 'TRASH']
+
+const esCorreoPropio = (mensaje: MensajeGmail): boolean =>
+  (mensaje.labelIds ?? []).some((etiqueta) => ETIQUETAS_EXCLUIDAS.includes(etiqueta))
 
 /** Tope de correos por sincronización: cada alerta cuesta una llamada a Gemini. */
 const MAXIMO_POR_DEFECTO = 25
@@ -30,9 +49,16 @@ export async function sincronizar(): Promise<ResultadoSync> {
 
   const ofertas: Oferta[] = []
   const actualizaciones = []
+  let omitidos = 0
 
   for (const id of ids) {
     const mensaje = await obtenerMensaje(id)
+
+    if (esCorreoPropio(mensaje)) {
+      omitidos++
+      continue
+    }
+
     const { tipo, fuente } = clasificar(mensaje)
 
     if (tipo === 'alerta') {
@@ -48,8 +74,12 @@ export async function sincronizar(): Promise<ResultadoSync> {
     }
   }
 
+  if (omitidos > 0) {
+    console.log(`[sync] ${omitidos} mensajes omitidos por ser enviados/borradores`)
+  }
+
   const resultado: ResultadoSync = {
-    revisados: ids.length,
+    revisados: ids.length - omitidos,
     ofertasNuevas: await agregarOfertas(ofertas),
     actualizacionesNuevas: await agregarActualizaciones(actualizaciones),
     fecha: new Date().toISOString(),

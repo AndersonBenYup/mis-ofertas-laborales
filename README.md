@@ -37,14 +37,13 @@ Ve a [Google Cloud Console](https://console.cloud.google.com/) y:
    correo. Añade tu propia cuenta de Gmail en **Usuarios de prueba**.
 4. **Añade los scopes.** Son exactamente estos dos, ni uno más:
 
-   | Scope | Para qué |
-   | ----- | -------- |
+   | Scope                                              | Para qué                                     |
+   | -------------------------------------------------- | --------------------------------------------- |
    | `https://www.googleapis.com/auth/gmail.readonly` | Leer las alertas y las respuestas de empresas |
-   | `https://www.googleapis.com/auth/gmail.send` | Enviar tus postulaciones y respuestas |
+   | `https://www.googleapis.com/auth/gmail.send`     | Enviar tus postulaciones y respuestas         |
 
    La app no borra, no archiva y no toca etiquetas, así que no necesita
    `gmail.modify` ni `gmail.compose`.
-
 5. **Crea las credenciales**: _Credenciales → Crear credenciales → ID de cliente
    de OAuth → Aplicación web_. En **URI de redirección autorizados** añade
    exactamente:
@@ -96,10 +95,14 @@ tienes.
 
 Deja tus dos currículums en `assets/cv/`:
 
-| Archivo | Perfil | Para qué |
-| ------- | ------ | -------- |
-| `cv-tech.pdf` | `tech` | Formato Harvard — empresas de tecnología |
-| `cv-general.pdf` | `general` | Empresas que piden certificados adjuntos |
+| Archivo                                        | Perfil    | Para qué                                               |
+| ---------------------------------------------- | --------- | ------------------------------------------------------ |
+| `CV-Benites-Yupanqui-Anderson-Santiago-FH.pdf` | `tech`    | Formato Harvard — empresas de tecnología               |
+| `CV_Benites_Yupanqui_Anderson_Santiago-FN.pdf` | `general` | Formato normal — empresas que piden otra documentación |
+
+Los nombres se declaran en `netlify/lib/cv.ts` (`PERFILES`) y son también el
+nombre del adjunto que recibe el reclutador. Si renombras un archivo, actualiza
+esa constante.
 
 Están fuera de `public/` a propósito: así no quedan publicados en una URL que
 cualquiera pueda abrir. Solo las funciones los leen, para adjuntarlos.
@@ -123,28 +126,28 @@ existe.
 
 ## Scripts
 
-| Comando | Descripción |
-| ------- | ----------- |
-| `netlify dev` | Web + funciones en local (puerto 8888) |
-| `npm run dev` | Solo el frontend (puerto 5173, sin `/api`) |
-| `npm run build` | Type-check + build de producción |
-| `npm run lint` | ESLint |
-| `npm run type-check` | `tsc -b` sobre app, node y funciones |
-| `node scripts/obtener-refresh-token.mjs` | Genera el `GMAIL_REFRESH_TOKEN` |
+| Comando                                    | Descripción                                |
+| ------------------------------------------ | ------------------------------------------- |
+| `netlify dev`                            | Web + funciones en local (puerto 8888)      |
+| `npm run dev`                            | Solo el frontend (puerto 5173, sin`/api`) |
+| `npm run build`                          | Type-check + build de producción           |
+| `npm run lint`                           | ESLint                                      |
+| `npm run type-check`                     | `tsc -b` sobre app, node y funciones      |
+| `node scripts/obtener-refresh-token.mjs` | Genera el`GMAIL_REFRESH_TOKEN`            |
 
 ## Endpoints
 
-| Método | Ruta | Qué hace |
-| ------ | ---- | -------- |
-| `GET` | `/api/health` | Estado y qué variables de entorno están puestas |
-| `POST` | `/api/sync` | Sincroniza con Gmail ahora mismo |
-| `GET` | `/api/ofertas` | Lista las ofertas detectadas |
-| `PATCH` | `/api/ofertas/:id` | Cambia estado, CV enviado o correo de contacto |
-| `GET` | `/api/actualizaciones` | Correos de empresas sobre tus postulaciones |
-| `GET` | `/api/cv` | Qué CVs hay subidos y cuánto pesan |
-| `POST` | `/api/borrador` | Redacta con Gemini una postulación o una respuesta |
-| `POST` | `/api/postular` | Envía la postulación con el CV adjunto |
-| `POST` | `/api/responder` | Responde al reclutador en su mismo hilo |
+| Método   | Ruta                     | Qué hace                                           |
+| --------- | ------------------------ | --------------------------------------------------- |
+| `GET`   | `/api/health`          | Estado y qué variables de entorno están puestas   |
+| `POST`  | `/api/sync`            | Sincroniza con Gmail ahora mismo                    |
+| `GET`   | `/api/ofertas`         | Lista las ofertas detectadas                        |
+| `PATCH` | `/api/ofertas/:id`     | Cambia estado, CV enviado o correo de contacto      |
+| `GET`   | `/api/actualizaciones` | Correos de empresas sobre tus postulaciones         |
+| `GET`   | `/api/cv`              | Qué CVs hay subidos y cuánto pesan                |
+| `POST`  | `/api/borrador`        | Redacta con Gemini una postulación o una respuesta |
+| `POST`  | `/api/postular`        | Envía la postulación con el CV adjunto            |
+| `POST`  | `/api/responder`       | Responde al reclutador en su mismo hilo             |
 
 Además, `netlify/functions/sync-programado.mts` corre cada 3 horas por su
 cuenta. Para cambiar la frecuencia, edita el `schedule` de ese archivo.

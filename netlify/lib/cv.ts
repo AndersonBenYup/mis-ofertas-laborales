@@ -29,23 +29,31 @@ interface DefinicionPerfil {
   descripcion: string
 }
 
-/** Los dos perfiles soportados. Para añadir uno más, amplía esta lista. */
+/**
+ * Los dos perfiles soportados. Para añadir uno más, amplía esta lista.
+ *
+ * `nombreBase` es también el nombre con el que llega el adjunto al reclutador,
+ * por eso lleva el nombre completo y no un `cv-tech` genérico. El sufijo
+ * distingue el formato: `FH` = Harvard, `FN` = normal. Al cambiar de CV,
+ * respeta el nombre EXACTO del archivo (mayúsculas y guiones incluidos): el
+ * servidor de Netlify es Linux y ahí `CV-` y `cv-` no son lo mismo.
+ */
 export const PERFILES: readonly DefinicionPerfil[] = [
   {
     perfil: 'tech',
-    nombreBase: 'cv-tech',
+    nombreBase: 'CV-Benites-Yupanqui-Anderson-Santiago-FH',
     descripcion: 'CV formato Harvard — empresas de tecnología',
   },
   {
     perfil: 'general',
-    nombreBase: 'cv-general',
-    descripcion: 'CV general — empresas que piden certificados adjuntos',
+    nombreBase: 'CV_Benites_Yupanqui_Anderson_Santiago-FN',
+    descripcion: 'CV formato normal — empresas que piden otra documentación',
   },
 ]
 
 /** Un CV leído de disco, listo para adjuntar a un correo. */
 export interface ArchivoCV {
-  /** Nombre del archivo con extensión (ej. `cv-tech.pdf`). */
+  /** Nombre del archivo con extensión, tal y como se ve en el adjunto. */
   nombre: string
   contenido: Buffer
   mimeType: string

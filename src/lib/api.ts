@@ -99,6 +99,15 @@ export const patchOferta = (
 export const getActualizaciones = (): Promise<Actualizacion[]> =>
   pedir<Actualizacion[]>('/api/actualizaciones')
 
+export const patchActualizacion = (
+  id: string,
+  cambios: { archivada?: boolean; respondida?: boolean },
+): Promise<Actualizacion> =>
+  pedir<Actualizacion>(`/api/actualizaciones/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(cambios),
+  })
+
 /* ---------------------------------- CVs --------------------------------- */
 
 export const getCVs = (): Promise<CVAlmacenado[]> => pedir<CVAlmacenado[]>('/api/cv')

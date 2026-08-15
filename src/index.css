@@ -1,3 +1,82 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-noche-950 font-sans text-noche-100 antialiased;
+    /* Dos focos de luz violeta anclados al viewport: dan profundidad sin
+       cargar una sola imagen, y no se mueven al hacer scroll. */
+    background-image:
+      radial-gradient(60rem 40rem at 15% -10%, rgb(124 58 237 / 0.22), transparent 60%),
+      radial-gradient(50rem 35rem at 95% 5%, rgb(217 70 239 / 0.14), transparent 55%),
+      radial-gradient(40rem 40rem at 50% 110%, rgb(99 102 241 / 0.12), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  /* Un anillo violeta uniforme en todo lo que reciba el foco por teclado. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-400/70 ring-offset-2 ring-offset-noche-950;
+  }
+
+  ::selection {
+    @apply bg-brand-500/40 text-white;
+  }
+
+  /* Las listas largas de correos se recorren mucho: una barra fina y violeta
+     molesta menos que la del sistema, que en oscuro sale gris claro. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: theme('colors.noche.700') transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full border-[3px] border-solid border-transparent bg-noche-700 bg-clip-content;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-noche-600;
+  }
+}
+
+@layer components {
+  /* Tarjeta de cristal: el bloque base de toda la interfaz. */
+  .cristal {
+    @apply rounded-2xl border border-white/10 bg-white/[0.04] shadow-cristal backdrop-blur-xl;
+  }
+
+  /* Campo de formulario. Repetido en cinco sitios; mejor una sola definición. */
+  .campo {
+    @apply w-full rounded-xl border border-white/10 bg-noche-900/60 px-3.5 py-2.5 text-sm
+      text-noche-50 placeholder:text-noche-500 focus:border-brand-400/60 focus:outline-none
+      focus:ring-2 focus:ring-brand-500/25;
+  }
+
+  /* Acción principal: el degradado marca dónde está el botón que importa. */
+  .boton-principal {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r
+      from-brand-600 to-fuchsia-600 px-4 py-2.5 text-sm font-semibold text-white
+      shadow-lg shadow-brand-900/40 transition hover:from-brand-500 hover:to-fuchsia-500
+      active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+  }
+
+  /* Acción secundaria: mismo peso visual, sin el degradado. */
+  .boton-suave {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10
+      bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-noche-200 transition
+      hover:border-white/20 hover:bg-white/[0.08] hover:text-white active:scale-[0.98];
+  }
+}

@@ -1,8 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { BorradorRespuesta, CVAlmacenado, PerfilCV } from '@/types'
-
-const input =
-  'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500'
 
 export interface DatosEnvio {
   asunto: string
@@ -22,6 +19,11 @@ interface Props {
   cvs: CVAlmacenado[]
   /** `true` si adjuntar CV es obligatorio (postulación) o no (respuesta). */
   cvObligatorio: boolean
+  /**
+   * Pide el borrador a Gemini nada más abrir, sin esperar a que pulses nada.
+   * Así el flujo normal se reduce a leer y enviar.
+   */
+  autoGenerar?: boolean
   onGenerar: (instrucciones: string) => Promise<BorradorRespuesta>
   onEnviar: (datos: DatosEnvio) => Promise<void>
   onCerrar: () => void
@@ -40,6 +42,7 @@ export function CompositorCorreo({
   correoEditable,
   cvs,
   cvObligatorio,
+  autoGenerar = false,
   onGenerar,
   onEnviar,
   onCerrar,
@@ -53,15 +56,15 @@ export function CompositorCorreo({
   const [perfil, setPerfil] = useState<PerfilCV | ''>(
     cvObligatorio ? (disponibles[0]?.perfil ?? '') : '',
   )
-  const [generando, setGenerando] = useState(false)
+  const [generando, setGenerando] = useState(autoGenerar)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const generar = async () => {
+  const generar = async (texto = instrucciones) => {
     setGenerando(true)
     setError(null)
     try {
-      const borrador = await onGenerar(instrucciones)
+      const borrador = await onGenerar(texto)
       setAsunto(borrador.asunto)
       setCuerpo(borrador.cuerpo)
     } catch (e) {
@@ -70,6 +73,31 @@ export function CompositorCorreo({
       setGenerando(false)
     }
   }
+
+  // Cada llamada a Gemini se paga, así que el borrador automático se dispara
+  // una sola vez: el ref sobrevive al doble montaje de StrictMode en desarrollo.
+  const yaGenerado = useRef(false)
+  useEffect(() => {
+    if (!autoGenerar || yaGenerado.current) return
+    yaGenerado.current = true
+    void generar('')
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar
+  }, [autoGenerar])
+
+  // Cerrar con Escape, y bloquear el scroll del fondo mientras está abierto:
+  // en el móvil, sin esto, el dedo arrastra la página de debajo.
+  useEffect(() => {
+    const alPulsar = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCerrar()
+    }
+    document.addEventListener('keydown', alPulsar)
+    const overflowPrevio = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', alPulsar)
+      document.body.style.overflow = overflowPrevio
+    }
+  }, [onCerrar])
 
   const enviar = async () => {
     setEnviando(true)
@@ -87,54 +115,75 @@ export function CompositorCorreo({
     }
   }
 
+  const hayBorrador = asunto.trim() !== '' || cuerpo.trim() !== ''
   const faltaCV = cvObligatorio && perfil === ''
   const puedeEnviar =
     asunto.trim() !== '' && cuerpo.trim() !== '' && correoDestino.trim() !== '' && !faltaCV
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-gray-900/50 p-4">
-      <div className="my-8 w-full max-w-2xl rounded-lg bg-white shadow-xl">
-        <header className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-gray-900">{titulo}</h2>
-            <p className="mt-0.5 text-sm text-gray-600">{subtitulo}</p>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={titulo}
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-noche-950/80 backdrop-blur-sm sm:p-4"
+    >
+      <div className="animate-aparecer my-0 w-full max-w-2xl border-white/10 bg-noche-900/95 shadow-2xl backdrop-blur-xl sm:my-8 sm:rounded-3xl sm:border">
+        <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-white/10 bg-noche-900/95 px-4 py-4 backdrop-blur-xl sm:rounded-t-3xl sm:px-6">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold tracking-tight text-white">{titulo}</h2>
+            <p className="mt-0.5 truncate text-sm text-noche-400">{subtitulo}</p>
           </div>
           <button
             onClick={onCerrar}
-            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="shrink-0 rounded-lg p-2 text-noche-400 transition hover:bg-white/5 hover:text-white"
             aria-label="Cerrar"
           >
             ✕
           </button>
         </header>
 
-        <div className="space-y-4 px-6 py-5">
-          <div className="rounded-md border border-brand-200 bg-brand-50 p-4">
+        <div className="space-y-5 px-4 py-5 sm:px-6">
+          {/* ────────────  Panel de Gemini  ──────────── */}
+          <div className="relative overflow-hidden rounded-2xl border border-brand-400/25 bg-gradient-to-br from-brand-500/15 via-fuchsia-500/10 to-transparent p-4">
             <label className="block">
-              <span className="mb-1 block text-sm font-medium text-brand-900">
-                ¿Algo que quieras añadir? (opcional)
+              <span className="mb-2 flex items-center gap-2 text-sm font-medium text-brand-100">
+                <span aria-hidden>✦</span>
+                {hayBorrador
+                  ? '¿Quieres cambiar algo? Díselo y lo reescribe'
+                  : '¿Algo que quieras añadir? (opcional)'}
               </span>
               <input
-                className={input}
+                className="campo"
                 value={instrucciones}
                 onChange={(e) => setInstrucciones(e.target.value)}
-                placeholder="Ej. menciona que puedo empezar en dos semanas"
+                placeholder={
+                  hayBorrador
+                    ? 'Ej. más corto y menciona que puedo empezar ya'
+                    : 'Ej. menciona que puedo empezar en dos semanas'
+                }
               />
             </label>
             <button
               onClick={() => void generar()}
               disabled={generando}
-              className="mt-3 rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="boton-principal mt-3 px-3.5 py-2"
             >
-              {generando ? 'Redactando…' : 'Redactar con Gemini'}
+              {generando && (
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+              )}
+              {generando
+                ? 'Redactando…'
+                : hayBorrador
+                  ? 'Rehacer con Gemini'
+                  : 'Redactar con Gemini'}
             </button>
           </div>
 
           {correoEditable && (
             <label className="block">
-              <span className="mb-1 block text-sm font-medium text-gray-700">Para</span>
+              <span className="mb-1.5 block text-sm font-medium text-noche-200">Para</span>
               <input
-                className={input}
+                className="campo"
                 type="email"
                 value={correoDestino}
                 onChange={(e) => setCorreoDestino(e.target.value)}
@@ -144,90 +193,136 @@ export function CompositorCorreo({
           )}
 
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-gray-700">Asunto</span>
+            <span className="mb-1.5 block text-sm font-medium text-noche-200">Asunto</span>
             <input
-              className={input}
+              className="campo"
               value={asunto}
               onChange={(e) => setAsunto(e.target.value)}
+              placeholder={generando ? 'Gemini está pensando el asunto…' : 'Asunto del correo'}
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-gray-700">Mensaje</span>
-            <textarea
-              className={`${input} min-h-56 font-sans`}
-              value={cuerpo}
-              onChange={(e) => setCuerpo(e.target.value)}
-            />
+            <span className="mb-1.5 block text-sm font-medium text-noche-200">Mensaje</span>
+            <div className="relative">
+              <textarea
+                className="campo min-h-64 resize-y font-sans leading-relaxed"
+                value={cuerpo}
+                onChange={(e) => setCuerpo(e.target.value)}
+                placeholder={
+                  generando
+                    ? ''
+                    : 'Escribe el mensaje, o pulsa «Redactar con Gemini» aquí arriba'
+                }
+              />
+              {generando && !cuerpo && (
+                <div className="pointer-events-none absolute inset-0 flex flex-col justify-start gap-2.5 p-4">
+                  {[10, 11, 9, 12, 7].map((ancho, indice) => (
+                    <span
+                      key={indice}
+                      className="animate-respirar h-3 rounded-full bg-white/10"
+                      style={{
+                        width: `${ancho * 8}%`,
+                        animationDelay: `${indice * 120}ms`,
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           </label>
 
           <fieldset>
-            <legend className="mb-1 text-sm font-medium text-gray-700">
+            <legend className="mb-2 text-sm font-medium text-noche-200">
               CV adjunto {cvObligatorio ? '' : '(opcional)'}
             </legend>
 
             {disponibles.length === 0 ? (
-              <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <p className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-200">
                 No hay ningún CV subido. Añade tus archivos en{' '}
                 <code className="font-mono text-xs">assets/cv/</code> y vuelve a desplegar.
               </p>
             ) : (
-              <div className="space-y-1.5">
+              <div className="grid gap-2">
                 {!cvObligatorio && (
-                  <label className="flex items-center gap-2 text-sm text-gray-700">
-                    <input
-                      type="radio"
-                      name="perfil"
-                      checked={perfil === ''}
-                      onChange={() => setPerfil('')}
-                    />
-                    Sin adjunto
-                  </label>
+                  <OpcionCV
+                    activa={perfil === ''}
+                    onSelect={() => setPerfil('')}
+                    titulo="Sin adjunto"
+                  />
                 )}
                 {disponibles.map((cv) => (
-                  <label
+                  <OpcionCV
                     key={cv.perfil}
-                    className="flex items-center gap-2 text-sm text-gray-700"
-                  >
-                    <input
-                      type="radio"
-                      name="perfil"
-                      checked={perfil === cv.perfil}
-                      onChange={() => setPerfil(cv.perfil)}
-                    />
-                    <span>
-                      {cv.descripcion}{' '}
-                      <span className="text-gray-400">({cv.archivo})</span>
-                    </span>
-                  </label>
+                    activa={perfil === cv.perfil}
+                    onSelect={() => setPerfil(cv.perfil)}
+                    titulo={cv.descripcion}
+                    detalle={cv.archivo ?? undefined}
+                  />
                 ))}
               </div>
             )}
           </fieldset>
 
           {error && (
-            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
               {error}
             </p>
           )}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-gray-200 px-6 py-4">
-          <button
-            onClick={onCerrar}
-            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
+        <footer className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-white/10 bg-noche-900/95 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:flex-row sm:justify-end sm:rounded-b-3xl sm:px-6">
+          <button onClick={onCerrar} className="boton-suave">
             Cancelar
           </button>
           <button
             onClick={() => void enviar()}
             disabled={!puedeEnviar || enviando}
-            className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/40 transition hover:from-emerald-500 hover:to-teal-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
           >
-            {enviando ? 'Enviando…' : 'Enviar correo'}
+            {enviando ? 'Enviando…' : 'Aprobar y enviar'}
           </button>
         </footer>
       </div>
     </div>
+  )
+}
+
+/** Opción de CV con aspecto de tarjeta: en el móvil un radio suelto es diminuto. */
+function OpcionCV({
+  activa,
+  onSelect,
+  titulo,
+  detalle,
+}: {
+  activa: boolean
+  onSelect: () => void
+  titulo: string
+  detalle?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm transition ${
+        activa
+          ? 'border-brand-400/50 bg-brand-500/10 text-white'
+          : 'border-white/10 bg-white/[0.03] text-noche-300 hover:border-white/20 hover:bg-white/[0.06]'
+      }`}
+    >
+      <span
+        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+          activa ? 'border-brand-400 bg-brand-500' : 'border-noche-500'
+        }`}
+      >
+        {activa && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate">{titulo}</span>
+        {detalle && (
+          <span className="block truncate text-xs text-noche-500">{detalle}</span>
+        )}
+      </span>
+    </button>
   )
 }

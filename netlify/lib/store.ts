@@ -117,14 +117,25 @@ export async function obtenerActualizacion(id: string): Promise<Actualizacion | 
   return items.find((a) => a.id === id) ?? null
 }
 
-/** Marca una actualización como ya respondida desde la app. */
-export async function marcarRespondida(id: string): Promise<void> {
+/** Aplica cambios parciales a una actualización. Devuelve `null` si no existe. */
+export async function actualizarActualizacion(
+  id: string,
+  cambios: Partial<Actualizacion>,
+): Promise<Actualizacion | null> {
   const items = await leerColeccion<Actualizacion>(CLAVE_ACTUALIZACIONES)
   const indice = items.findIndex((a) => a.id === id)
-  if (indice === -1) return
+  if (indice === -1) return null
 
-  items[indice] = { ...items[indice], respondida: true }
+  // `id` nunca se sobrescribe: es la clave de deduplicación.
+  const actualizada: Actualizacion = { ...items[indice], ...cambios, id }
+  items[indice] = actualizada
   await escribirColeccion(CLAVE_ACTUALIZACIONES, items)
+  return actualizada
+}
+
+/** Marca una actualización como ya respondida desde la app. */
+export async function marcarRespondida(id: string): Promise<void> {
+  await actualizarActualizacion(id, { respondida: true })
 }
 
 /* -------------------------------------------------------------------------- */

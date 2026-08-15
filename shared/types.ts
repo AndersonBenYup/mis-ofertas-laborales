@@ -90,6 +90,13 @@ export interface Actualizacion {
   tienePreguntas: boolean
   /** `true` si ya se respondió desde la app. */
   respondida: boolean
+  /**
+   * `true` si se archivó a mano desde la bandeja.
+   *
+   * Opcional porque los registros guardados antes de existir este campo no lo
+   * traen; `undefined` se trata como «no archivada».
+   */
+  archivada?: boolean
 }
 
 /* -------------------------------------------------------------------------- */

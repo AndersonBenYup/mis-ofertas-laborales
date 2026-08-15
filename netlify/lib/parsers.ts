@@ -32,11 +32,44 @@ const REMITENTES_ALERTA: { patron: string; fuente: FuenteOferta }[] = [
 export type TipoCorreo = 'alerta' | 'estado'
 
 /**
+ * Direcciones desde las que los portales mandan sus alertas.
+ * LinkedIn usa `jobs-*` y `jobalerts-*`; los portales hispanos, variantes de
+ * «alertas», «empleos» u «ofertas».
+ */
+const REMITENTE_DE_ALERTA = /jobs?-|jobalerts?-|alerta|empleos|ofertas|vacantes/i
+
+/**
+ * Asuntos típicos de una alerta de empleo.
+ *
+ * Hace falta además del remitente porque Computrabajo y Bumeran mandan las
+ * alertas desde `no-reply@…`, que no delata nada. Sin esta comprobación sus
+ * correos caían en «actualizaciones» y sus ofertas no se extraían nunca.
+ */
+const PUESTOS = '(?:ofertas?|empleos?|vacantes?|trabajos?|avisos?|puestos?)'
+
+const ASUNTO_DE_ALERTA = new RegExp(
+  [
+    // «nuevas ofertas» y también «avisos nuevos», que es como lo dice Bumeran.
+    `nuev[oa]s?\\s+${PUESTOS}`,
+    `${PUESTOS}\\s+nuev[oa]s?`,
+    `${PUESTOS}\\s+(?:para ti|para vos|que te|recomendad)`,
+    `\\d+\\s+${PUESTOS}`,
+    'coinciden?\\s+con\\s+tu',
+    'te\\s+(?:pueden|podrían)\\s+interesar',
+    'recomendad[oa]s?\\s+para\\s+(?:ti|vos)',
+    'búsqueda\\s+guardada',
+    'job\\s+alert',
+  ].join('|'),
+  'i',
+)
+
+/**
  * Decide si un correo es una alerta de ofertas o una actualización sobre una
  * postulación existente.
  *
- * Las alertas llegan de direcciones automáticas conocidas; cualquier otro
- * correo del hilo de búsqueda se trata como actualización.
+ * Solo los portales conocidos pueden producir alertas; cualquier correo de otro
+ * dominio es, por definición, una persona escribiéndote, y eso es una
+ * actualización.
  */
 export function clasificar(mensaje: MensajeGmail): {
   tipo: TipoCorreo
@@ -47,10 +80,12 @@ export function clasificar(mensaje: MensajeGmail): {
 
   if (!coincidencia) return { tipo: 'estado', fuente: 'otro' }
 
-  // Un correo de LinkedIn puede ser una alerta ("nuevos empleos para ti") o el
-  // aviso de que una empresa vio tu candidatura. Los avisos automáticos de
-  // alerta salen de direcciones `jobs-*` / `jobalerts-*`.
-  const esAlerta = /jobs?-|jobalerts?-|alerta|empleos|ofertas/i.test(remitente)
+  // Un correo del portal puede ser una alerta ("nuevos empleos para ti") o un
+  // aviso sobre tu candidatura ("una empresa vio tu perfil"). Se mira primero
+  // la dirección y, si no delata nada, el asunto.
+  const asunto = cabecera(mensaje, 'Subject')
+  const esAlerta = REMITENTE_DE_ALERTA.test(remitente) || ASUNTO_DE_ALERTA.test(asunto)
+
   return { tipo: esAlerta ? 'alerta' : 'estado', fuente: coincidencia.fuente }
 }
 

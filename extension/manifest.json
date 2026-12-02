@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Mis Ofertas — Asistente de postulación",
+  "short_name": "Mis Ofertas",
+  "version": "1.0.0",
+  "description": "Rellena las preguntas y adjunta tu CV adaptado al postular en Computrabajo, Bumeran, LinkedIn e Indeed, con lo que preparaste en tu app.",
+  "icons": { "48": "icono-48.png", "128": "icono-128.png" },
+  "action": { "default_title": "Mis Ofertas", "default_popup": "popup.html" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage"],
+  "host_permissions": ["https://*.vercel.app/*", "http://localhost/*"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.computrabajo.com/*",
+        "https://*.computrabajo.pe/*",
+        "https://*.bumeran.com.pe/*",
+        "https://*.bumeran.com/*",
+        "https://*.linkedin.com/*",
+        "https://*.indeed.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

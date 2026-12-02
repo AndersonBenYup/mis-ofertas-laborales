@@ -1,4 +1,5 @@
-import type { CVEstructurado, Pregunta, Preparacion } from '../../shared/types.js'
+import { correosEnTexto } from '../../shared/correos.js'
+import type { CVEstructurado, Oferta, Pregunta, Preparacion } from '../../shared/types.js'
 import { adaptarCV, archivoCVAdaptado, responderPreguntas } from '../cv-adaptado.js'
 import { leerCVBase } from '../cv-base.js'
 import { leerDescripcion } from '../descripcion.js'
@@ -59,8 +60,16 @@ export const preparacion = protegido(async (req) => {
   /** Guarda y mantiene al día la marca «CV adaptado» de la oferta. */
   const guardar = async (cambios: Partial<Preparacion>): Promise<Preparacion> => {
     const guardada = await guardarPreparacion({ ...actual, ...cambios, ofertaId: id })
+    const cambiosOferta: Partial<Oferta> = {}
     const tieneCV = guardada.cv !== null
-    if (Boolean(oferta.cvAdaptado) !== tieneCV) await actualizarOferta(id, { cvAdaptado: tieneCV })
+    if (Boolean(oferta.cvAdaptado) !== tieneCV) cambiosOferta.cvAdaptado = tieneCV
+    // Si la descripción deja un correo («envía tu CV a…»), la oferta se puede
+    // postular por correo: se guarda como contacto si aún no tenía uno.
+    if (cambios.descripcion && !oferta.correoContacto) {
+      const [correo] = correosEnTexto(cambios.descripcion)
+      if (correo) cambiosOferta.correoContacto = correo
+    }
+    if (Object.keys(cambiosOferta).length > 0) await actualizarOferta(id, cambiosOferta)
     return guardada
   }
 

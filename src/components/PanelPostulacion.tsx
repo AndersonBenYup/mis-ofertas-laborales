@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CompositorCorreo, type DatosEnvio } from '@/components/CompositorCorreo'
 import * as api from '@/lib/api'
+import { enlaceBusqueda, enlaceCorreo } from '@/lib/enlaces'
+import { correosEnTexto } from '@shared/correos'
 import type { CVAlmacenado, CVEstructurado, ItemCV, Oferta, Pregunta } from '@/types'
 
 type Paso = 'oferta' | 'cv' | 'preguntas' | 'enviar'
@@ -222,6 +224,7 @@ export function PanelPostulacion({ oferta, cvs, onCambio, onCerrar }: Props) {
   /* -------------------------------- Vista --------------------------------- */
 
   const cargando = ocupado === 'cargando'
+  const correoDeLaOferta = oferta.correoContacto ?? correosEnTexto(descripcion)[0]
 
   return (
     <div
@@ -256,6 +259,7 @@ export function PanelPostulacion({ oferta, cvs, onCambio, onCerrar }: Props) {
               ✕
             </button>
           </div>
+          <EnlacesOferta oferta={oferta} />
           <nav className="mt-3 flex gap-1 overflow-x-auto" aria-label="Pasos">
             {PASOS.map(({ valor, texto }) => (
               <button
@@ -290,11 +294,14 @@ export function PanelPostulacion({ oferta, cvs, onCambio, onCerrar }: Props) {
                 completa, mejor.
               </p>
               <div className="flex flex-wrap gap-2">
-                {oferta.url && (
-                  <a href={oferta.url} target="_blank" rel="noreferrer" className="boton-suave">
-                    Abrir la oferta ↗
-                  </a>
-                )}
+                <a
+                  href={oferta.url ?? enlaceBusqueda(oferta)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="boton-suave"
+                >
+                  {oferta.url ? 'Abrir la oferta ↗' : 'Buscar la oferta ↗'}
+                </a>
                 {oferta.url && oferta.fuente !== 'LinkedIn' && (
                   <button
                     onClick={() => void leerDescripcion()}
@@ -454,6 +461,20 @@ export function PanelPostulacion({ oferta, cvs, onCambio, onCerrar }: Props) {
             </section>
           ) : (
             <section className="grid gap-3 sm:grid-cols-2">
+              <p className="text-sm text-noche-300 sm:col-span-2">
+                {correoDeLaOferta ? (
+                  <>
+                    Esta oferta deja un correo de contacto:{' '}
+                    <strong className="text-white">{correoDeLaOferta}</strong>. Lo más directo es
+                    enviarle tu CV por correo.
+                  </>
+                ) : (
+                  <>
+                    La descripción no deja ningún correo: se postula en {oferta.fuente}. Ábrela con
+                    la extensión de Chrome y rellenará las preguntas y adjuntará tu CV.
+                  </>
+                )}
+              </p>
               <div className="cristal flex flex-col gap-3 p-4">
                 <h3 className="font-medium text-white">Enviar por correo</h3>
                 <p className="flex-1 text-sm text-noche-400">
@@ -480,11 +501,14 @@ export function PanelPostulacion({ oferta, cvs, onCambio, onCerrar }: Props) {
                       {ocupado === 'pdf' ? 'Generando…' : '⇩ PDF'}
                     </button>
                   )}
-                  {oferta.url && (
-                    <a href={oferta.url} target="_blank" rel="noreferrer" className="boton-suave">
-                      Abrir ↗
-                    </a>
-                  )}
+                  <a
+                    href={oferta.url ?? enlaceBusqueda(oferta)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="boton-suave"
+                  >
+                    {oferta.url ? 'Abrir ↗' : 'Buscar ↗'}
+                  </a>
                   <button
                     onClick={() => void postulePorPortal()}
                     disabled={ocupado !== null || oferta.estado === 'postulada'}
@@ -503,7 +527,7 @@ export function PanelPostulacion({ oferta, cvs, onCambio, onCerrar }: Props) {
         <CompositorCorreo
           titulo="Postular por correo"
           subtitulo={`${oferta.puesto} — ${oferta.empresa}`}
-          correoDestino={oferta.correoContacto ?? ''}
+          correoDestino={correoDeLaOferta ?? ''}
           correoEditable
           cvs={cvs}
           cvObligatorio
@@ -521,6 +545,43 @@ export function PanelPostulacion({ oferta, cvs, onCambio, onCerrar }: Props) {
 /* -------------------------------------------------------------------------- */
 /*                               Piezas pequeñas                              */
 /* -------------------------------------------------------------------------- */
+
+/** Enlaces siempre visibles en la cabecera, para no perder de vista la oferta. */
+function EnlacesOferta({ oferta }: { oferta: Oferta }) {
+  return (
+    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      {oferta.url ? (
+        <a
+          href={oferta.url}
+          target="_blank"
+          rel="noreferrer"
+          className="max-w-full truncate font-medium text-brand-300 transition hover:text-brand-200"
+          title={oferta.url}
+        >
+          🔗 Ver oferta en {oferta.fuente} ↗
+        </a>
+      ) : (
+        <a
+          href={enlaceBusqueda(oferta)}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-brand-300 transition hover:text-brand-200"
+        >
+          🔍 Sin enlace directo: buscarla en{' '}
+          {oferta.fuente === 'otro' ? 'Google' : oferta.fuente} ↗
+        </a>
+      )}
+      <a
+        href={enlaceCorreo(oferta)}
+        target="_blank"
+        rel="noreferrer"
+        className="text-noche-400 transition hover:text-noche-200"
+      >
+        ✉ Correo de la alerta ↗
+      </a>
+    </p>
+  )
+}
 
 function Mensaje({ tipo, children }: { tipo: 'error' | 'aviso'; children: React.ReactNode }) {
   return (

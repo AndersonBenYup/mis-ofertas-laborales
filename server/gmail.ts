@@ -254,16 +254,38 @@ export function cuerpoTexto(mensaje: MensajeGmail): string {
   return mensaje.snippet ?? ''
 }
 
-/** Devuelve todos los enlaces `http(s)` del HTML del mensaje. */
-export function enlacesDelMensaje(mensaje: MensajeGmail): string[] {
-  const encontrados: string[] = []
+/** Un enlace del correo junto con el texto que se ve al pulsarlo. */
+export interface EnlaceCorreo {
+  url: string
+  texto: string
+}
+
+/**
+ * Enlaces del HTML del mensaje con su texto visible.
+ *
+ * El texto es lo que permite saber a qué oferta lleva cada enlace: en una
+ * alerta de LinkedIn el enlace de cada empleo es el propio título del puesto.
+ * Las URLs se devuelven con las entidades HTML ya decodificadas (`&amp;` → `&`):
+ * sin eso, los parámetros de los enlaces de seguimiento llegan rotos.
+ */
+export function enlacesConTexto(mensaje: MensajeGmail): EnlaceCorreo[] {
+  const encontrados: EnlaceCorreo[] = []
 
   const recorrer = (parte?: ParteGmail): void => {
     if (!parte) return
     if (parte.mimeType === 'text/html' && parte.body?.data) {
       const html = decodificarBase64Url(parte.body.data)
-      for (const coincidencia of html.matchAll(/href="(https?:\/\/[^"]+)"/gi)) {
-        encontrados.push(coincidencia[1])
+      for (const [, atributos, interior] of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+        const href = /href\s*=\s*["'](https?:\/\/[^"']+)["']/i.exec(atributos)?.[1]
+        if (!href) continue
+        const url = href
+          .replace(/&amp;/gi, '&')
+          .replace(/&#x3D;|&#61;/gi, '=')
+          .trim()
+        // Imagen sin texto: se usa su `alt`, que suele ser el logo de la empresa.
+        const alt = /alt\s*=\s*["']([^"']*)["']/i.exec(interior)?.[1] ?? ''
+        const texto = (htmlATexto(interior) || alt).replace(/\s+/g, ' ').trim()
+        encontrados.push({ url, texto })
       }
     }
     for (const hija of parte.parts ?? []) recorrer(hija)

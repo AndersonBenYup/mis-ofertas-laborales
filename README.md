@@ -153,6 +153,38 @@ vercel dev
 Abre **http://localhost:3000**. `vercel dev` levanta Vite y las funciones de
 `api/` juntos; con `npm run dev` a secas la web carga pero `/api/*` no existe.
 
+## Extensión de Chrome (postular en el portal)
+
+Computrabajo, Bumeran y LinkedIn no tienen API para postular. Para las ofertas
+que no dejan correo, la carpeta `extension/` trae un asistente que trabaja
+**dentro de tu sesión** del portal: no guarda tu contraseña ni pulsa enviar
+por ti.
+
+**Instalación (una vez):**
+
+1. En Chrome abre `chrome://extensions` y activa **Modo de desarrollador**.
+2. **Cargar descomprimida** → elige la carpeta `extension/` del proyecto.
+3. Pulsa el icono de la extensión, pon la URL de tu app y tu clave de acceso
+   (la misma de la app) y **Guardar y probar**.
+
+**Uso:**
+
+1. En la app, prepara la oferta: CV adaptado (paso 2) y las preguntas del
+   formulario (paso 3).
+2. Abre la oferta en el portal con tu sesión iniciada y pulsa **✦ Mis Ofertas**
+   (abajo a la derecha). Reconoce la oferta por el título y la empresa; si
+   duda, la eliges de la lista.
+3. **Rellenar todo** escribe tus respuestas en los campos cuya pregunta
+   coincide. Si alguno no se reconoce, haz clic en el campo y usa **Pegar en el
+   campo elegido**.
+4. **Adjuntar CV adaptado** pone el PDF en el campo de subir archivo (ábrelo
+   antes si el portal lo esconde tras un botón).
+5. Revisa y pulsa tú **Postularme** en el portal. Luego **✓ Ya postulé** la
+   marca como postulada en la app.
+
+Si la descripción de la oferta deja un correo («envía tu CV a…»), la app lo
+detecta y en el paso 4 te propone enviarlo por correo directamente.
+
 ## Scripts
 
 | Comando                                  | Descripción                                 |

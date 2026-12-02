@@ -12,8 +12,9 @@ import { generarJson, type EsquemaJson } from './ia.js'
 import {
   cabecera,
   cuerpoTexto,
-  enlacesDelMensaje,
+  enlacesConTexto,
   extraerCorreo,
+  type EnlaceCorreo,
   type MensajeGmail,
 } from './gmail.js'
 
@@ -105,11 +106,14 @@ const ESQUEMA_OFERTAS: EsquemaJson = {
           puesto: { type: 'string', description: 'Título del puesto' },
           empresa: { type: 'string', description: 'Nombre de la empresa que contrata' },
           ubicacion: { type: 'string', description: 'Ciudad o "Remoto". Vacío si no aparece' },
-          url: { type: 'string', description: 'URL de la oferta. Vacío si no aparece' },
+          enlace: {
+            type: 'integer',
+            description: 'Número [n] del enlace que abre esta oferta, o 0 si ninguno',
+          },
         },
         // El modo estricto exige listar todos los campos: los opcionales
-        // llegan como cadena vacía y se descartan más abajo.
-        required: ['puesto', 'empresa', 'ubicacion', 'url'],
+        // llegan como cadena vacía (o 0) y se descartan más abajo.
+        required: ['puesto', 'empresa', 'ubicacion', 'enlace'],
         additionalProperties: false,
       },
     },
@@ -122,7 +126,7 @@ interface OfertaExtraida {
   puesto: string
   empresa: string
   ubicacion?: string
-  url?: string
+  enlace?: number
 }
 
 /** Genera un ID estable para deduplicar entre sincronizaciones. */
@@ -143,6 +147,59 @@ function claveOferta(empresa: string, puesto: string, url?: string): string {
   return createHash('sha1').update(base.toLowerCase()).digest('hex').slice(0, 16)
 }
 
+/** Enlaces que nunca llevan a una oferta. */
+const ENLACE_IRRELEVANTE =
+  /unsubscribe|desuscrib|darse de baja|preferenc|privacy|privacidad|\/help|ayuda|settings|configuraci|terminos|terms|facebook\.com|twitter\.com|instagram\.com|youtube\.com|tiktok\.com|apps\.apple|play\.google/i
+
+/** Se queda con los enlaces que pueden ser de ofertas, sin repetir URL. */
+function enlacesUtiles(enlaces: EnlaceCorreo[]): EnlaceCorreo[] {
+  const vistos = new Set<string>()
+  return enlaces
+    .filter((e) => !ENLACE_IRRELEVANTE.test(`${e.url} ${e.texto}`))
+    .filter((e) => {
+      if (vistos.has(e.url)) return false
+      vistos.add(e.url)
+      return true
+    })
+    .slice(0, 80)
+}
+
+const dominio = (url: string): string => {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return 'enlace'
+  }
+}
+
+const normalizarTexto = (texto: string): string =>
+  texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/**
+ * URL de una oferta: la que eligió el modelo si su texto encaja con el puesto,
+ * o si no, la del enlace cuyo texto contiene el título del puesto.
+ */
+function urlDeLaOferta(oferta: OfertaExtraida, enlaces: EnlaceCorreo[]): string | undefined {
+  const puesto = normalizarTexto(oferta.puesto ?? '')
+  const encaja = (e: EnlaceCorreo) => {
+    const texto = normalizarTexto(e.texto)
+    return texto.length > 3 && puesto.length > 0 && (texto.includes(puesto) || puesto.includes(texto))
+  }
+
+  const indice = typeof oferta.enlace === 'number' ? oferta.enlace : 0
+  const elegido = indice >= 1 ? enlaces[indice - 1] : undefined
+  // Si el enlace elegido no tiene texto útil (botón «Ver empleo», imagen) se
+  // acepta; si su texto es el de OTRO puesto que sí tiene enlace, el modelo se
+  // confundió y se busca el correcto por el texto.
+  if (elegido && (encaja(elegido) || !enlaces.some(encaja))) return elegido.url
+  return enlaces.find(encaja)?.url
+}
+
 /**
  * Extrae las ofertas contenidas en un correo de alerta.
  *
@@ -155,11 +212,10 @@ export async function extraerOfertas(
   const texto = cuerpoTexto(mensaje).slice(0, 20_000)
   if (texto.trim().length < 40) return []
 
-  // Le pasamos los enlaces por separado: en el texto plano se pierden, y son
-  // lo que permite deduplicar de forma fiable.
-  const enlaces = enlacesDelMensaje(mensaje)
-    .filter((enlace) => /\/jobs?\/|\/oferta|\/empleo|\/vacante|viewjob/i.test(enlace))
-    .slice(0, 40)
+  // Los enlaces van numerados y con su texto visible: así el modelo solo tiene
+  // que elegir un número. Copiar URLs de seguimiento de 300 caracteres es
+  // justo lo que los modelos hacen mal (las cortan o las mezclan).
+  const enlaces = enlacesUtiles(enlacesConTexto(mensaje))
 
   const prompt = [
     'Extrae las ofertas de empleo de este correo de alerta laboral.',
@@ -167,12 +223,13 @@ export async function extraerOfertas(
     '- Una entrada por empleo distinto. No inventes datos: si un campo no aparece, déjalo vacío.',
     '- "empresa" es quien contrata, nunca el portal (LinkedIn, Computrabajo...).',
     '- Ignora publicidad, cursos, artículos y pies de página.',
-    '- Asocia a cada empleo su URL de la lista de enlaces si puedes identificarla.',
+    '- En "enlace" pon el número [n] del enlace que abre ESE empleo (normalmente su texto es el título del puesto). Si no lo identificas con seguridad, pon 0.',
     '',
     `Portal de origen: ${fuente}`,
     '',
     '--- ENLACES DEL CORREO ---',
-    enlaces.join('\n') || '(ninguno)',
+    enlaces.map((e, i) => `[${i + 1}] ${e.texto || '(sin texto)'} → ${dominio(e.url)}`).join('\n') ||
+      '(ninguno)',
     '',
     '--- TEXTO DEL CORREO ---',
     texto,
@@ -191,7 +248,7 @@ export async function extraerOfertas(
     .map((oferta) => {
       const puesto = oferta.puesto.trim()
       const empresa = oferta.empresa.trim()
-      const url = oferta.url?.trim() || undefined
+      const url = urlDeLaOferta(oferta, enlaces)
 
       return {
         id: claveOferta(empresa, puesto, url),

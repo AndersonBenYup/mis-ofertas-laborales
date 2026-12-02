@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { width: 300px; margin: 0; padding: 16px; font: 14px system-ui, sans-serif; background: #0b0814; color: #e9e4f5; }
+      h1 { font-size: 15px; margin: 0 0 4px; }
+      p { margin: 0 0 12px; color: #a69cbf; font-size: 12px; line-height: 1.4; }
+      label { display: block; font-size: 12px; color: #c9c0de; margin: 10px 0 4px; }
+      input { box-sizing: border-box; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #3a3150; background: #171125; color: #fff; }
+      button { margin-top: 14px; width: 100%; padding: 9px; border: 0; border-radius: 8px; background: #7c3aed; color: #fff; font-weight: 600; cursor: pointer; }
+      button:disabled { opacity: .5; }
+      #estado { margin-top: 10px; font-size: 12px; min-height: 16px; }
+      .bien { color: #6ee7b7; } .mal { color: #fda4af; }
+    </style>
+  </head>
+  <body>
+    <h1>✦ Mis Ofertas</h1>
+    <p>Conecta la extensión con tu app. Luego abre una oferta en Computrabajo, Bumeran, LinkedIn o Indeed y pulsa el botón «✦ Mis Ofertas» de la esquina.</p>
+    <label for="url">URL de tu app</label>
+    <input id="url" type="url" placeholder="https://mis-ofertas-laborales.vercel.app" />
+    <label for="clave">Clave de acceso (la misma que usas en la app)</label>
+    <input id="clave" type="password" autocomplete="off" />
+    <button id="guardar">Guardar y probar</button>
+    <div id="estado"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

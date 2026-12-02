@@ -3,6 +3,7 @@ import { EtiquetaEstado } from '@/components/EtiquetaEstado'
 import { Filtros } from '@/components/Filtros'
 import { PanelPostulacion } from '@/components/PanelPostulacion'
 import * as api from '@/lib/api'
+import { enlaceBusqueda, enlaceCorreo } from '@/lib/enlaces'
 import { diaMes } from '@/lib/fechas'
 import type { CVAlmacenado, EstadoPostulacion, Oferta } from '@/types'
 
@@ -119,15 +120,36 @@ export function Ofertas({ ofertas, cvs, onCambio, filtroInicial = 'nueva' }: Pro
                 {oferta.perfilEnviado && (
                   <span className="text-emerald-300/80">CV enviado: {oferta.perfilEnviado}</span>
                 )}
-                {oferta.url && (
+                {oferta.url ? (
                   <a
                     href={oferta.url}
                     target="_blank"
                     rel="noreferrer"
                     className="font-medium text-brand-300 transition hover:text-brand-200"
                   >
-                    Ver oferta ↗
+                    Ver oferta en {oferta.fuente} ↗
                   </a>
+                ) : (
+                  // Sin enlace directo (ofertas antiguas o correos sin él): se
+                  // ofrece buscarla en el portal y el correo de donde salió.
+                  <>
+                    <a
+                      href={enlaceBusqueda(oferta)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-brand-300 transition hover:text-brand-200"
+                    >
+                      Buscar en {oferta.fuente === 'otro' ? 'Google' : oferta.fuente} ↗
+                    </a>
+                    <a
+                      href={enlaceCorreo(oferta)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-noche-400 transition hover:text-noche-200"
+                    >
+                      Ver correo de la alerta ↗
+                    </a>
+                  </>
                 )}
               </p>
 

@@ -15,9 +15,6 @@ import type { CVEstructurado, ItemCV, SeccionCV } from '../shared/types.js'
 
 const RUTA_CV_BASE = 'assets/cv-base.json'
 
-/** Secciones que nunca se pueden quitar del CV, aunque la IA lo intente. */
-const SECCIONES_OBLIGATORIAS = new Set(['experiencia', 'educacion'])
-
 /**
  * Lee el CV base.
  *
@@ -103,28 +100,95 @@ function separarHabilidades(lista: string): string[] {
 const esTexto = (valor: unknown): valor is string =>
   typeof valor === 'string' && valor.trim().length > 0
 
+/* --------------------------- Tecnologías nuevas -------------------------- */
+
 /**
- * Combina un ítem del CV base con su versión adaptada: los datos de hecho
- * salen del base y solo se aceptan textos sin cifras nuevas.
+ * Tecnologías frecuentes en ofertas que la IA tiende a «colar» en una viñeta
+ * aunque ese proyecto no las usara. Se suman a las del propio CV.
  */
-function sanearItem(base: ItemCV, adaptado: Partial<ItemCV> | undefined): ItemCV {
+const TECNOLOGIAS_FRECUENTES = [
+  'TypeScript', 'JavaScript', 'WhatsApp', 'Node.js', 'NodeJS', 'Express', 'Docker', 'Kubernetes',
+  'AWS', 'GCP', 'Google Cloud', 'Vue', 'Next.js', 'NestJS', 'Django', 'Flask', 'Laravel', 'PHP',
+  'Kotlin', 'Swift', 'Flutter', 'MongoDB', 'PostgreSQL', 'Redis', 'GraphQL', 'Terraform',
+  'Jenkins', 'Jira', 'Scrum', 'Figma', 'Tableau', 'SAP', 'Salesforce', 'OpenAI', 'ChatGPT',
+  'TensorFlow', 'PyTorch', 'Power BI', 'Excel', 'Angular', 'React', 'Python', 'Java', 'C#',
+  '.NET', 'SQL Server', 'MySQL', 'Firebase', 'Azure', 'FastAPI', 'Spring Boot', 'n8n', 'DeepSeek',
+  'Tailwind', 'HTML', 'CSS', 'Git', 'Linux',
+]
+
+const minusculasSinTildes = (texto: string): string =>
+  texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** Todas las tecnologías conocidas: las del CV (incluidas las de paréntesis) y las frecuentes. */
+function vocabularioTecnico(base: CVEstructurado): string[] {
+  const delCV = base.habilidades.flatMap((h) =>
+    separarHabilidades(h.items).flatMap((x) => [x, ...(x.match(/\(([^)]+)\)/)?.[1].split(/[,/]/) ?? [])]),
+  )
+  const terminos = [...delCV, ...TECNOLOGIAS_FRECUENTES]
+    .map((t) => minusculasSinTildes(t.replace(/\(.*\)/, '').trim()))
+    .filter((t) => t.length >= 2)
+  return [...new Set(terminos)]
+}
+
+const mencionaTecnologia = (texto: string, termino: string): boolean =>
+  new RegExp(
+    `(^|[^a-z0-9])${termino.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`,
+  ).test(minusculasSinTildes(texto))
+
+/** `true` si el texto no menciona ninguna tecnología ausente de la referencia. */
+const sinTecnologiasNuevas = (texto: string, referencia: string, vocabulario: string[]) =>
+  vocabulario.every((t) => !mencionaTecnologia(texto, t) || mencionaTecnologia(referencia, t))
+
+/** Un texto reescrito es aceptable si no trae cifras ni tecnologías nuevas. */
+const esReescrituraValida = (texto: string, referencia: string, vocabulario: string[]) =>
+  sinCifrasNuevas(texto, referencia) && sinTecnologiasNuevas(texto, referencia, vocabulario)
+
+/** Viñeta tal como la devuelve la IA: el número de la original y su nuevo texto. */
+interface VinietaPropuesta {
+  n?: unknown
+  texto?: unknown
+}
+
+/**
+ * Combina un ítem del CV base con su versión adaptada.
+ *
+ * Los datos de hecho salen del base. De la IA se toma el orden de las viñetas
+ * y su redacción, viñeta a viñeta: si una reescritura trae cifras o
+ * tecnologías que ese ítem no tenía, se usa la original. Ninguna viñeta se
+ * pierde: las que la IA no devolvió se añaden al final tal cual.
+ */
+function sanearItem(
+  base: ItemCV,
+  adaptado: (Partial<Omit<ItemCV, 'vinietas'>> & { vinietas?: unknown }) | undefined,
+  vocabulario: string[],
+): ItemCV {
   const referencia = textoDeItem(base)
   const resultado: ItemCV = { ...base, vinietas: [...base.vinietas] }
   if (!adaptado) return resultado
 
   if (esTexto(adaptado.descripcion) && base.descripcion) {
-    if (sinCifrasNuevas(adaptado.descripcion, referencia)) {
+    if (esReescrituraValida(adaptado.descripcion, referencia, vocabulario)) {
       resultado.descripcion = adaptado.descripcion.trim()
     }
   }
 
-  if (Array.isArray(adaptado.vinietas)) {
-    const validas = adaptado.vinietas
-      .filter(esTexto)
-      .map((v) => v.trim())
-      .filter((v) => sinCifrasNuevas(v, referencia))
-    // Nunca más viñetas que el original: más viñetas significa contenido nuevo.
-    if (validas.length > 0) resultado.vinietas = validas.slice(0, base.vinietas.length)
+  if (Array.isArray(adaptado.vinietas) && base.vinietas.length > 0) {
+    const usadas = new Set<number>()
+    const vinietas: string[] = []
+    for (const propuesta of adaptado.vinietas as VinietaPropuesta[]) {
+      const indice = Number(propuesta?.n) - 1
+      if (!Number.isInteger(indice) || indice < 0 || indice >= base.vinietas.length) continue
+      if (usadas.has(indice)) continue
+      usadas.add(indice)
+      const original = base.vinietas[indice]
+      const texto = esTexto(propuesta.texto) ? propuesta.texto.trim() : ''
+      // Se compara con la viñeta original y el resto del ítem (título, detalle).
+      vinietas.push(texto && esReescrituraValida(texto, referencia, vocabulario) ? texto : original)
+    }
+    base.vinietas.forEach((original, indice) => {
+      if (!usadas.has(indice)) vinietas.push(original)
+    })
+    resultado.vinietas = vinietas
   }
 
   return resultado
@@ -134,19 +198,25 @@ function sanearItem(base: ItemCV, adaptado: Partial<ItemCV> | undefined): ItemCV
  * Reconstruye el CV adaptado a partir del base para que la IA no pueda
  * inventar experiencia, estudios, fechas, cifras ni tecnologías.
  *
- * Lo que sí respeta de la IA: el resumen reescrito, el orden de los ítems y de
- * las habilidades, qué proyectos o cursos poco relevantes quita, y la
- * redacción de descripciones y viñetas.
+ * Lo que sí respeta de la IA: el resumen reescrito, el orden de los ítems,
+ * viñetas y habilidades, y la redacción de descripciones y viñetas.
+ *
+ * Nunca se pierde contenido: un CV adaptado REORGANIZA, no recorta. Los ítems
+ * y viñetas que la IA omita se añaden al final de su sección tal cual.
  */
 export function sanearCVAdaptado(base: CVEstructurado, adaptado: unknown): CVEstructurado {
   const propuesta = (typeof adaptado === 'object' && adaptado !== null ? adaptado : {}) as Partial<
     CVEstructurado
   >
-  // Resumen: se acepta si no trae cifras que no estuvieran ya en el resumen
-  // original. Compararlo con todo el CV dejaría pasar «8 años de experiencia»
-  // solo porque un 8 aparece en alguna fecha.
+  const vocabulario = vocabularioTecnico(base)
+
+  // Resumen: sin cifras que no estuvieran ya en el resumen original (comparar
+  // con todo el CV dejaría pasar «8 años de experiencia» solo porque un 8
+  // aparece en alguna fecha) y sin tecnologías ausentes de todo el CV.
   const resumen =
-    esTexto(propuesta.resumen) && sinCifrasNuevas(propuesta.resumen, base.resumen)
+    esTexto(propuesta.resumen) &&
+    sinCifrasNuevas(propuesta.resumen, base.resumen) &&
+    sinTecnologiasNuevas(propuesta.resumen, cvComoTexto(base), vocabulario)
       ? propuesta.resumen.trim()
       : base.resumen
 
@@ -157,7 +227,10 @@ export function sanearCVAdaptado(base: CVEstructurado, adaptado: unknown): CVEst
     const itemsBase = new Map(seccionBase.items.map((item) => [claveItem(item), item]))
 
     if (!propuestaSeccion || !Array.isArray(propuestaSeccion.items)) {
-      return { ...seccionBase, items: seccionBase.items.map((i) => sanearItem(i, undefined)) }
+      return {
+        ...seccionBase,
+        items: seccionBase.items.map((i) => sanearItem(i, undefined, vocabulario)),
+      }
     }
 
     const usados = new Set<string>()
@@ -172,14 +245,12 @@ export function sanearCVAdaptado(base: CVEstructurado, adaptado: unknown): CVEst
       // Un ítem que no existe en el base es inventado: se descarta.
       if (!original || usados.has(clave)) continue
       usados.add(clave)
-      items.push(sanearItem(original, itemPropuesto))
+      items.push(sanearItem(original, itemPropuesto, vocabulario))
     }
 
-    // Experiencia y educación se conservan enteras aunque la IA quite algo.
-    if (SECCIONES_OBLIGATORIAS.has(seccionBase.clave)) {
-      for (const [clave, original] of itemsBase) {
-        if (!usados.has(clave)) items.push(sanearItem(original, undefined))
-      }
+    // Nada se elimina: lo que la IA omitió va al final de la sección, tal cual.
+    for (const [clave, original] of itemsBase) {
+      if (!usados.has(clave)) items.push(sanearItem(original, undefined, vocabulario))
     }
 
     return { ...seccionBase, items }
@@ -211,7 +282,7 @@ export function sanearCVAdaptado(base: CVEstructurado, adaptado: unknown): CVEst
 }
 
 /** Texto plano del CV, para incrustarlo en un prompt. */
-export function cvComoTexto(cv: CVEstructurado): string {
+export function cvComoTexto(cv: CVEstructurado, { numerarVinietas = false } = {}): string {
   const lineas = [cv.nombre, ...cv.contacto, '', 'RESUMEN', cv.resumen]
   for (const seccion of cv.secciones) {
     if (seccion.items.length === 0) continue
@@ -222,7 +293,9 @@ export function cvComoTexto(cv: CVEstructurado): string {
       )
       if (item.detalle) lineas.push(`  ${item.detalle}`)
       if (item.descripcion) lineas.push(`  ${item.descripcion}`)
-      for (const vinieta of item.vinietas) lineas.push(`  • ${vinieta}`)
+      item.vinietas.forEach((vinieta, i) =>
+        lineas.push(numerarVinietas ? `  [${i + 1}] ${vinieta}` : `  • ${vinieta}`),
+      )
     }
   }
   lineas.push('', 'HABILIDADES')

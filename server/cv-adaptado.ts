@@ -41,7 +41,19 @@ const ESQUEMA_ITEM: EsquemaJson = {
     titulo: { type: 'string', description: 'Copiado EXACTO del CV original' },
     organizacion: { type: 'string', description: 'Copiado EXACTO del CV original, o vacío' },
     descripcion: { type: 'string', description: 'Reescrita para la oferta, o vacía si no tenía' },
-    vinietas: { type: 'array', items: { type: 'string' } },
+    vinietas: {
+      type: 'array',
+      description: 'TODAS las viñetas del ítem, en el orden más relevante para la oferta',
+      items: {
+        type: 'object',
+        properties: {
+          n: { type: 'integer', description: 'Número [n] de la viñeta original' },
+          texto: { type: 'string', description: 'La viñeta reescrita' },
+        },
+        required: ['n', 'texto'],
+        additionalProperties: false,
+      },
+    },
   },
   required: ['titulo', 'organizacion', 'descripcion', 'vinietas'],
   additionalProperties: false,
@@ -99,15 +111,19 @@ export async function adaptarCV(
   const prompt = [
     'Eres un reclutador experto en CVs de tecnología en Perú. Adapta el CV del candidato a esta oferta para que pase los filtros ATS y convenza al reclutador.',
     '',
+    'Tu trabajo es REORGANIZAR y REDACTAR, NUNCA recortar. Todo el contenido del CV se conserva.',
+    '',
     'Qué puedes hacer:',
     '- Reescribir el "resumen" (máximo 90 palabras) orientándolo al puesto, usando las palabras clave de la oferta que el candidato SÍ cumple.',
     '- Reordenar los ítems de cada sección poniendo primero los más relevantes para la oferta.',
-    '- Quitar de "proyectos", "logros" y "formacion" lo que no aporte nada a esta oferta (nunca quites experiencia ni educación).',
-    '- Reescribir descripciones y viñetas para resaltar lo relevante, con verbos de acción, sin alargarlas y sin añadir viñetas nuevas.',
+    '- Reordenar las viñetas de cada ítem y reescribirlas para destacar lo que pide la oferta, con verbos de acción.',
     '- Reordenar las habilidades de cada categoría poniendo primero las que pide la oferta.',
     '',
     'Reglas estrictas:',
     `- ${NO_INVENTAR}`,
+    '- Devuelve TODAS las secciones con TODOS sus ítems, y cada ítem con TODAS sus viñetas. No elimines nada: ni proyectos, ni hackatones, ni cursos, ni viñetas.',
+    '- En cada viñeta indica en "n" el número [n] de la viñeta original que reescribes.',
+    '- Conserva los datos concretos de cada viñeta (cliente, tecnologías, resultado). Al reescribir, menciona SOLO tecnologías que ya aparecen en esa misma viñeta o ítem del CV original.',
     '- Copia "titulo" y "organizacion" de cada ítem EXACTAMENTE como aparecen en el CV original (sirven para identificarlo).',
     '- En habilidades usa solo tecnologías que ya aparecen en el CV original y los mismos nombres de categoría.',
     '- Escribe en español, en primera persona implícita (sin "yo"), tono profesional.',
@@ -116,8 +132,8 @@ export async function adaptarCV(
     '--- OFERTA ---',
     contextoOferta(oferta, preparacion),
     '',
-    '--- CV ORIGINAL ---',
-    cvComoTexto(base),
+    '--- CV ORIGINAL (viñetas numeradas [n]) ---',
+    cvComoTexto(base, { numerarVinietas: true }),
   ].join('\n')
 
   // Dos intentos de hasta 2 minutos caben en los 300 s de la función.
@@ -158,11 +174,14 @@ export async function responderPreguntas(
     'Eres el candidato y estás completando el formulario de postulación de esta oferta. Responde cada pregunta como la respondería él.',
     '',
     'Reglas:',
-    `- ${NO_INVENTAR}`,
-    '- Responde en español de Perú, en primera persona, con tono profesional y cercano.',
+    '- NUNCA inventes experiencia, empresas, puestos, fechas, estudios, certificaciones, cifras ni tecnologías que no estén en el CV o el perfil.',
+    '- Habla SOLO de lo que el candidato SÍ tiene. NUNCA menciones carencias ni limitaciones: prohibido "no tengo", "no cuento con", "no he", "aunque mi experiencia es básica" o similares.',
+    '- Si piden algo que no aparece tal cual, responde con lo más cercano que SÍ tiene. Ejemplo: "book" o "portafolio" = su web de portafolio, su GitHub y las webs de sus proyectos.',
+    '- Si piden links, book, portafolio, repositorio o trabajos realizados, escribe las URLs completas (con https://) de la lista ENLACES DEL CANDIDATO.',
+    '- NUNCA hables de "mi CV" o "mi perfil", NUNCA uses [corchetes] ni marcadores y NUNCA dejes notas para completar: la respuesta se envía tal cual.',
+    '- Responde en español de Perú, en primera persona, con tono seguro, profesional y cercano.',
     '- Sé concreto: entre 1 y 4 frases por respuesta, salvo que la pregunta pida más detalle.',
-    '- Si la pregunta es de sí/no, de número o de opción (años de experiencia, disponibilidad, pretensión salarial), responde directo con el dato del perfil y una frase breve.',
-    '- Si el dato no está en el perfil ni en el CV, escribe una respuesta honesta y deja entre [corchetes] lo que el candidato debe completar.',
+    '- Si la pregunta es de sí/no, de número o de opción (años de experiencia, disponibilidad, pretensión salarial, teléfono), responde directo con el dato y, si encaja, una frase breve.',
     '- Devuelve exactamente una respuesta por pregunta, en el mismo orden.',
     instrucciones?.trim() ? `\nIndicaciones del candidato: ${instrucciones.trim()}` : '',
     '',
@@ -174,6 +193,9 @@ export async function responderPreguntas(
     '',
     '--- CV ---',
     cvComoTexto(cv),
+    '',
+    '--- ENLACES DEL CANDIDATO ---',
+    enlacesDelCV(base).join('\n') || '(ninguno)',
     '',
     '--- PREGUNTAS ---',
     ...preguntas.map((pregunta, indice) => `${indice + 1}. ${pregunta}`),
@@ -189,8 +211,47 @@ export async function responderPreguntas(
 
   return preguntas.map((pregunta, indice) => ({
     pregunta,
-    respuesta: typeof lista[indice] === 'string' ? (lista[indice] as string).trim() : '',
+    respuesta: typeof lista[indice] === 'string' ? limpiarRespuesta(lista[indice] as string) : '',
   }))
+}
+
+/** URLs del CV (contacto y proyectos), completas, para responder «envíanos tus links». */
+function enlacesDelCV(cv: CVEstructurado): string[] {
+  const texto = [
+    ...cv.contacto,
+    ...cv.secciones.flatMap((s) => s.items.flatMap((i) => [i.detalle ?? '', i.descripcion ?? ''])),
+  ].join(' ')
+  const encontrados =
+    texto.match(/(?:https?:\/\/)?(?:[\w-]+\.)+(?:com|app|io|dev|pe|net|org)(?:\/[\w\-./]*)?/gi) ?? []
+  const unicos = new Set(
+    encontrados
+      // Fuera correos («x@gmail.com» deja «gmail.com») y nombres sin ruta ni subdominio.
+      .filter(
+        (url) =>
+          !texto.includes(`@${url}`) && (url.includes('/') || url.split('.').length > 2),
+      )
+      .map((url) => (url.startsWith('http') ? url : `https://${url}`).replace(/[.,;]+$/, '')),
+  )
+  return [...unicos]
+}
+
+/** Frases que hablan de carencias, del propio CV o dejan huecos por rellenar. */
+const FRASE_PROHIBIDA =
+  /[[\]]|\bno (tengo|cuento|poseo|dispongo|he|manejo|domino)\b|\bcarezco\b|\bmi (cv|perfil|curr[ií]culum)\b|\bseg[uú]n (mi|el) (cv|perfil)\b/i
+
+/**
+ * Red de seguridad sobre lo que escribe la IA: quita las frases que mencionan
+ * lo que el candidato no tiene, hablan del CV o dejan [huecos], aunque el
+ * prompt ya lo prohíba (los modelos gratuitos no siempre obedecen).
+ */
+function limpiarRespuesta(texto: string): string {
+  // Se corta solo en el punto seguido de espacio: así «github.com/…» no se parte.
+  return texto
+    .trim()
+    .split(/(?<=[.!?])\s+/)
+    .filter((frase) => !FRASE_PROHIBIDA.test(frase))
+    .join(' ')
+    .trim()
 }
 
 /* -------------------------------------------------------------------------- */

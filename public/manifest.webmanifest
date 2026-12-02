@@ -1,7 +1,7 @@
 {
   "name": "Mis Ofertas Laborales",
   "short_name": "Ofertas",
-  "description": "Panel para seguir tus postulaciones y responder a los reclutadores con ayuda de Gemini.",
+  "description": "Panel para seguir tus postulaciones y responder a los reclutadores con ayuda de la IA.",
   "lang": "es-PE",
   "dir": "ltr",
   "start_url": "/",

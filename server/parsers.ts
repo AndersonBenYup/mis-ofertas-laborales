@@ -1,21 +1,21 @@
 /**
  * Clasificación y extracción de datos de los correos de Gmail.
  *
- * Los correos de alerta se parsean con Gemini en vez de con expresiones
+ * Los correos de alerta se parsean con un modelo de IA (OpenRouter) en vez de con expresiones
  * regulares: LinkedIn y Computrabajo cambian su maquetado con frecuencia y
  * cualquier regex sobre su HTML se rompe a las pocas semanas.
  */
 
 import { createHash } from 'node:crypto'
-import type { Actualizacion, FuenteOferta, Oferta } from '../../shared/types'
-import { generarJson, type EsquemaGemini } from './gemini'
+import type { Actualizacion, FuenteOferta, Oferta } from '../shared/types'
+import { generarJson, type EsquemaJson } from './ia.js'
 import {
   cabecera,
   cuerpoTexto,
   enlacesDelMensaje,
   extraerCorreo,
   type MensajeGmail,
-} from './gmail'
+} from './gmail.js'
 
 /* -------------------------------------------------------------------------- */
 /*                              Clasificación                                 */
@@ -93,25 +93,29 @@ export function clasificar(mensaje: MensajeGmail): {
 /*                          Extracción de ofertas                             */
 /* -------------------------------------------------------------------------- */
 
-const ESQUEMA_OFERTAS: EsquemaGemini = {
-  type: 'OBJECT',
+const ESQUEMA_OFERTAS: EsquemaJson = {
+  type: 'object',
   properties: {
     ofertas: {
-      type: 'ARRAY',
+      type: 'array',
       description: 'Cada empleo distinto mencionado en el correo',
       items: {
-        type: 'OBJECT',
+        type: 'object',
         properties: {
-          puesto: { type: 'STRING', description: 'Título del puesto' },
-          empresa: { type: 'STRING', description: 'Nombre de la empresa que contrata' },
-          ubicacion: { type: 'STRING', description: 'Ciudad o "Remoto". Vacío si no aparece' },
-          url: { type: 'STRING', description: 'URL de la oferta. Vacío si no aparece' },
+          puesto: { type: 'string', description: 'Título del puesto' },
+          empresa: { type: 'string', description: 'Nombre de la empresa que contrata' },
+          ubicacion: { type: 'string', description: 'Ciudad o "Remoto". Vacío si no aparece' },
+          url: { type: 'string', description: 'URL de la oferta. Vacío si no aparece' },
         },
-        required: ['puesto', 'empresa'],
+        // El modo estricto exige listar todos los campos: los opcionales
+        // llegan como cadena vacía y se descartan más abajo.
+        required: ['puesto', 'empresa', 'ubicacion', 'url'],
+        additionalProperties: false,
       },
     },
   },
   required: ['ofertas'],
+  additionalProperties: false,
 }
 
 interface OfertaExtraida {
@@ -174,7 +178,11 @@ export async function extraerOfertas(
     texto,
   ].join('\n')
 
-  const { ofertas } = await generarJson<{ ofertas: OfertaExtraida[] }>(prompt, ESQUEMA_OFERTAS)
+  const { ofertas } = await generarJson<{ ofertas: OfertaExtraida[] }>(
+    prompt,
+    ESQUEMA_OFERTAS,
+    'ofertas',
+  )
 
   const fechaDeteccion = fechaDelMensaje(mensaje)
 
@@ -249,11 +257,13 @@ const FIN_DEL_MENSAJE = [
   /\bOn\s.{0,60}\bwrote:/i,
   /-{2,}\s*(Mensaje original|Original Message|Forwarded message)/i,
   /_{10,}/,
+  // Separador de firma (RFC 3676): una línea con solo «--».
+  /^\s*--\s*$/m,
   // Pies automáticos.
   /darte\s+de\s+baja/i,
   /cancelar\s+(la\s+)?suscripci[oó]n/i,
   /\bunsubscribe\b/i,
-  /si\s+no\s+deseas\s+recibir/i,
+  /no\s+(deseas|quieres|desea|quiere)\s+recibir/i,
   /este\s+(es\s+un\s+)?(correo|mensaje)\s+(es\s+)?autom[aá]tico/i,
   /no\s+respondas?\s+a\s+este\s+(correo|mensaje)/i,
   /pol[ií]tica\s+de\s+privacidad/i,
@@ -314,6 +324,8 @@ export interface PosicionEnHilo {
   esRespuesta: boolean
   /** El hilo tiene un correo tuyo POSTERIOR: ya la contestaste. */
   respondida: boolean
+  /** Lo escribiste tú. Nunca debería llegar a la bandeja de actualizaciones. */
+  esPropio?: boolean
 }
 
 /** Convierte un correo de RRHH en una actualización de postulación. */

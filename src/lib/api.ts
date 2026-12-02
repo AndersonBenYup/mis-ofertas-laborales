@@ -1,4 +1,4 @@
-/** Cliente tipado de las funciones de Netlify (`/api/*`). */
+/** Cliente tipado de las funciones de Vercel (`/api/*`). */
 
 import type {
   Actualizacion,
@@ -50,7 +50,7 @@ async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
   const tipo = respuesta.headers.get('content-type') ?? ''
   if (!tipo.includes('application/json')) {
     throw new Error(
-      `${ruta} no devolvió JSON. Las funciones no están activas: arranca el proyecto con "netlify dev" (puerto 8888) en vez de "npm run dev".`,
+      `${ruta} no devolvió JSON. Las funciones no están activas: arranca el proyecto con "vercel dev" (puerto 3000) en vez de "npm run dev".`,
     )
   }
 

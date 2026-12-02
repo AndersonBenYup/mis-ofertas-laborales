@@ -1,12 +1,11 @@
-import type { Config } from '@netlify/functions'
-import { metodoNoPermitido, ok, protegido } from '../lib/http'
-import { leerUltimaSync } from '../lib/store'
+import { metodoNoPermitido, ok, protegido } from '../http.js'
+import { leerUltimaSync } from '../store.js'
 
 /**
  * GET /api/health — comprobación rápida de que las funciones responden y de qué
  * variables de entorno están configuradas (sin revelar sus valores).
  */
-export default protegido(async (req) => {
+export const health = protegido(async (req) => {
   if (req.method !== 'GET') return metodoNoPermitido(['GET'])
 
   const configurada = (nombre: string): boolean => Boolean(process.env[nombre]?.trim())
@@ -18,10 +17,14 @@ export default protegido(async (req) => {
       GMAIL_CLIENT_ID: configurada('GMAIL_CLIENT_ID'),
       GMAIL_CLIENT_SECRET: configurada('GMAIL_CLIENT_SECRET'),
       GMAIL_REFRESH_TOKEN: configurada('GMAIL_REFRESH_TOKEN'),
-      GEMINI_API_KEY: configurada('GEMINI_API_KEY'),
+      OPENROUTER_API_KEY: configurada('OPENROUTER_API_KEY'),
+      ALMACEN_REDIS: Boolean(
+        (process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL)?.trim(),
+      ),
     },
-    ultimaSync: await leerUltimaSync(),
+    // Si la base de datos aún no está conectada, el resto del diagnóstico sigue
+    // siendo útil: por eso no se deja que el error tumbe la respuesta.
+    ultimaSync: await leerUltimaSync().catch(() => null),
   })
 })
 
-export const config: Config = { path: '/api/health' }

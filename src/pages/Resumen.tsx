@@ -111,7 +111,7 @@ export function Resumen({
                     {nuevas === 1 ? 'oferta nueva sin revisar' : 'ofertas nuevas sin revisar'}
                   </span>
                   <span className="block text-xs text-noche-400">
-                    Postula con tu CV y una carta escrita por Gemini
+                    Postula con tu CV y una carta escrita con IA
                   </span>
                 </span>
                 <span className="ml-auto shrink-0 text-brand-300 transition group-hover:translate-x-0.5">

@@ -3,12 +3,12 @@
  *
  * Los archivos viven en `assets/cv/` — deliberadamente FUERA de `public/`,
  * para que no queden servidos como URL pública. Solo las funciones pueden
- * leerlos; `netlify.toml` los mete en el bundle con `included_files`.
+ * leerlos; `vercel.json` los mete en el bundle con `includeFiles`.
  */
 
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import type { CVAlmacenado, PerfilCV } from '../../shared/types'
+import type { CVAlmacenado, PerfilCV } from '../shared/types'
 
 /** Carpeta de los CVs, relativa a la raíz del proyecto. */
 const CARPETA_CV = 'assets/cv'
@@ -36,7 +36,7 @@ interface DefinicionPerfil {
  * por eso lleva el nombre completo y no un `cv-tech` genérico. El sufijo
  * distingue el formato: `FH` = Harvard, `FN` = normal. Al cambiar de CV,
  * respeta el nombre EXACTO del archivo (mayúsculas y guiones incluidos): el
- * servidor de Netlify es Linux y ahí `CV-` y `cv-` no son lo mismo.
+ * servidor de Vercel es Linux y ahí `CV-` y `cv-` no son lo mismo.
  */
 export const PERFILES: readonly DefinicionPerfil[] = [
   {

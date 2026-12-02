@@ -6,7 +6,7 @@
  * cómo obtenerlo y qué scopes hacen falta.
  */
 
-import { requerido } from './env'
+import { requerido } from './env.js'
 
 const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me'
@@ -142,6 +142,23 @@ export async function listarMensajes(consulta: string, maximo = 50): Promise<str
 /** Descarga un mensaje completo (cabeceras + cuerpo). */
 export function obtenerMensaje(id: string): Promise<MensajeGmail> {
   return llamarGmail<MensajeGmail>(`/messages/${id}?format=full`)
+}
+
+/** Cache de la dirección propia: no cambia nunca durante la vida del proceso. */
+let direccionPropia: string | null = null
+
+/**
+ * Dirección de la cuenta autorizada, en minúsculas.
+ *
+ * Sirve para reconocer los correos que has escrito tú: si el remitente eres tú,
+ * no es una actualización de RRHH por mucho que el asunto lo parezca.
+ */
+export async function obtenerDireccionPropia(): Promise<string> {
+  if (direccionPropia) return direccionPropia
+
+  const perfil = await llamarGmail<{ emailAddress?: string }>('/profile')
+  direccionPropia = (perfil.emailAddress ?? '').toLowerCase()
+  return direccionPropia
 }
 
 /** Un mensaje del hilo, reducido a lo justo para situarlo en la conversación. */

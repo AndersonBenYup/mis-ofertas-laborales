@@ -20,7 +20,7 @@ interface Props {
   /** `true` si adjuntar CV es obligatorio (postulación) o no (respuesta). */
   cvObligatorio: boolean
   /**
-   * Pide el borrador a Gemini nada más abrir, sin esperar a que pulses nada.
+   * Pide el borrador a la IA nada más abrir, sin esperar a que pulses nada.
    * Así el flujo normal se reduce a leer y enviar.
    */
   autoGenerar?: boolean
@@ -32,7 +32,7 @@ interface Props {
 /**
  * Ventana para revisar y enviar un correo.
  *
- * El borrador de Gemini siempre pasa por aquí antes de salir: nada se envía sin
+ * El borrador de la IA siempre pasa por aquí antes de salir: nada se envía sin
  * que lo hayas leído y aceptado.
  */
 export function CompositorCorreo({
@@ -74,7 +74,7 @@ export function CompositorCorreo({
     }
   }
 
-  // Cada llamada a Gemini se paga, así que el borrador automático se dispara
+  // Cada llamada a la IA se paga, así que el borrador automático se dispara
   // una sola vez: el ref sobrevive al doble montaje de StrictMode en desarrollo.
   const yaGenerado = useRef(false)
   useEffect(() => {
@@ -143,7 +143,7 @@ export function CompositorCorreo({
         </header>
 
         <div className="space-y-5 px-4 py-5 sm:px-6">
-          {/* ────────────  Panel de Gemini  ──────────── */}
+          {/* ────────────  Panel de IA  ──────────── */}
           <div className="relative overflow-hidden rounded-2xl border border-brand-400/25 bg-gradient-to-br from-brand-500/15 via-fuchsia-500/10 to-transparent p-4">
             <label className="block">
               <span className="mb-2 flex items-center gap-2 text-sm font-medium text-brand-100">
@@ -174,8 +174,8 @@ export function CompositorCorreo({
               {generando
                 ? 'Redactando…'
                 : hayBorrador
-                  ? 'Rehacer con Gemini'
-                  : 'Redactar con Gemini'}
+                  ? 'Rehacer con IA'
+                  : 'Redactar con IA'}
             </button>
           </div>
 
@@ -198,7 +198,7 @@ export function CompositorCorreo({
               className="campo"
               value={asunto}
               onChange={(e) => setAsunto(e.target.value)}
-              placeholder={generando ? 'Gemini está pensando el asunto…' : 'Asunto del correo'}
+              placeholder={generando ? 'La IA está pensando el asunto…' : 'Asunto del correo'}
             />
           </label>
 
@@ -212,7 +212,7 @@ export function CompositorCorreo({
                 placeholder={
                   generando
                     ? ''
-                    : 'Escribe el mensaje, o pulsa «Redactar con Gemini» aquí arriba'
+                    : 'Escribe el mensaje, o pulsa «Redactar con IA» aquí arriba'
                 }
               />
               {generando && !cuerpo && (

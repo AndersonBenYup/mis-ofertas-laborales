@@ -1,7 +1,7 @@
 /**
- * Persistencia sobre Netlify Blobs.
+ * Persistencia sobre Redis (Upstash, desde el Marketplace de Vercel).
  *
- * Guardamos cada colección como un único blob JSON en vez de un blob por
+ * Guardamos cada colección como un único valor JSON en vez de una clave por
  * registro: a esta escala (cientos de ofertas de una sola persona) evita el
  * problema N+1 al listar y es mucho más rápido.
  *
@@ -10,24 +10,46 @@
  * Con un solo usuario la probabilidad es despreciable.
  */
 
-import { getStore } from '@netlify/blobs'
-import type { Actualizacion, Oferta, ResultadoSync } from '../../shared/types'
+import { Redis } from '@upstash/redis'
+import type { Actualizacion, Oferta, ResultadoSync } from '../shared/types'
 
-const NOMBRE_STORE = 'ofertas-laborales'
+/** Prefijo de todas las claves, por si la base de datos se comparte. */
+const PREFIJO = 'ofertas-laborales:'
 
-const CLAVE_OFERTAS = 'ofertas.json'
-const CLAVE_ACTUALIZACIONES = 'actualizaciones.json'
-const CLAVE_SYNC = 'ultima-sync.json'
+const CLAVE_OFERTAS = `${PREFIJO}ofertas`
+const CLAVE_ACTUALIZACIONES = `${PREFIJO}actualizaciones`
+const CLAVE_SYNC = `${PREFIJO}ultima-sync`
 
-const store = () => getStore(NOMBRE_STORE)
+let cliente: Redis | null = null
+
+/**
+ * La integración de Upstash en Vercel crea `KV_REST_API_URL` y
+ * `KV_REST_API_TOKEN`; si creaste la base de datos en upstash.com a mano, se
+ * llaman `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`. Valen ambas.
+ */
+function store(): Redis {
+  if (cliente) return cliente
+
+  const url = (process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL)?.trim()
+  const token = (process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN)?.trim()
+  if (!url || !token) {
+    throw new Error(
+      'Falta la base de datos: conecta Upstash Redis en Vercel → Storage (crea KV_REST_API_URL y KV_REST_API_TOKEN) y vuelve a desplegar.',
+    )
+  }
+
+  cliente = new Redis({ url, token })
+  return cliente
+}
 
 async function leerColeccion<T>(clave: string): Promise<T[]> {
-  const datos = await store().get(clave, { type: 'json' })
-  return Array.isArray(datos) ? (datos as T[]) : []
+  // El cliente de Upstash serializa y parsea el JSON solo.
+  const datos = await store().get<T[]>(clave)
+  return Array.isArray(datos) ? datos : []
 }
 
 async function escribirColeccion<T>(clave: string, valores: T[]): Promise<void> {
-  await store().setJSON(clave, valores)
+  await store().set(clave, valores)
 }
 
 /* -------------------------------------------------------------------------- */
@@ -138,15 +160,32 @@ export async function marcarRespondida(id: string): Promise<void> {
   await actualizarActualizacion(id, { respondida: true })
 }
 
+/**
+ * Borra las actualizaciones que cumplan una condición. Devuelve cuántas cayeron.
+ *
+ * Existe para limpiar lo que se guardó por error —correos tuyos que entraron
+ * como si fueran de RRHH—, porque `tienePreguntas` se calcula al sincronizar y
+ * queda congelado en la base de datos: arreglar la clasificación no reordena lo viejo.
+ */
+export async function eliminarActualizaciones(
+  condicion: (a: Actualizacion) => boolean,
+): Promise<number> {
+  const items = await leerColeccion<Actualizacion>(CLAVE_ACTUALIZACIONES)
+  const conservadas = items.filter((a) => !condicion(a))
+
+  const eliminadas = items.length - conservadas.length
+  if (eliminadas > 0) await escribirColeccion(CLAVE_ACTUALIZACIONES, conservadas)
+  return eliminadas
+}
+
 /* -------------------------------------------------------------------------- */
 /*                              Última sincronización                         */
 /* -------------------------------------------------------------------------- */
 
 export async function guardarUltimaSync(resultado: ResultadoSync): Promise<void> {
-  await store().setJSON(CLAVE_SYNC, resultado)
+  await store().set(CLAVE_SYNC, resultado)
 }
 
 export async function leerUltimaSync(): Promise<ResultadoSync | null> {
-  const datos = await store().get(CLAVE_SYNC, { type: 'json' })
-  return (datos as ResultadoSync | null) ?? null
+  return (await store().get<ResultadoSync>(CLAVE_SYNC)) ?? null
 }

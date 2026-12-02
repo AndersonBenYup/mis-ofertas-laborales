@@ -1,14 +1,13 @@
-import type { Config } from '@netlify/functions'
 import type { Actualizacion } from '../../shared/types'
-import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../lib/http'
-import { actualizarActualizacion, listarActualizaciones } from '../lib/store'
+import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
+import { actualizarActualizacion, listarActualizaciones } from '../store.js'
 
 /**
  * GET   /api/actualizaciones      — correos sobre el estado de tus postulaciones
  *                                   (respuestas de RRHH, entrevistas, rechazos).
  * PATCH /api/actualizaciones/:id  — archiva o marca como respondida.
  */
-export default protegido(async (req) => {
+export const actualizaciones = protegido(async (req) => {
   const url = new URL(req.url)
 
   if (req.method === 'GET') {
@@ -42,6 +41,3 @@ export default protegido(async (req) => {
   return metodoNoPermitido(['GET', 'PATCH'])
 })
 
-export const config: Config = {
-  path: ['/api/actualizaciones', '/api/actualizaciones/:id'],
-}

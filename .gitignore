@@ -18,14 +18,17 @@ dist-ssr
 .env.*.local
 !.env.example
 
-# Netlify CLI
+# Vercel CLI
+.vercel
+
+# Restos locales del antiguo despliegue en Netlify
 .netlify
 
 # OJO: assets/cv/*.pdf y assets/perfil.json SÍ se versionan a propósito, porque
 # el despliegue desde Git necesita que estén en el repositorio. Eso obliga a que
 # ESTE REPOSITORIO SEA PRIVADO: contienen tu CV, tu teléfono y tu pretensión
 # salarial. Si necesitas que el repo sea público, descomenta estas líneas y
-# despliega con `netlify deploy --prod` desde tu máquina en vez de desde Git.
+# despliega con `vercel deploy --prod` desde tu máquina en vez de desde Git.
 # assets/perfil.json
 # assets/cv/*.pdf
 # assets/cv/*.docx

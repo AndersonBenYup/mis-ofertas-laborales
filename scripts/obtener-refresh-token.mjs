@@ -144,7 +144,7 @@ async function main() {
   }
 
   console.log('\n────────────────────────────────────────────────────')
-  console.log('Añade esta línea a tu .env y a las variables de Netlify:\n')
+  console.log('Añade esta línea a tu .env y a las variables de Vercel:\n')
   console.log(`GMAIL_REFRESH_TOKEN=${datos.refresh_token}`)
   console.log('────────────────────────────────────────────────────\n')
 }

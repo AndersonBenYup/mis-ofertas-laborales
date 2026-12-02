@@ -1,8 +1,7 @@
-import type { Config } from '@netlify/functions'
-import { esPerfilValido, leerCV } from '../lib/cv'
-import { cabecera, enviarCorreo, obtenerMensaje } from '../lib/gmail'
-import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../lib/http'
-import { marcarRespondida, obtenerActualizacion } from '../lib/store'
+import { esPerfilValido, leerCV } from '../cv.js'
+import { cabecera, enviarCorreo, obtenerMensaje } from '../gmail.js'
+import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
+import { marcarRespondida, obtenerActualizacion } from '../store.js'
 
 /**
  * POST /api/responder — envía tu respuesta a un correo de RRHH, dentro del
@@ -11,7 +10,7 @@ import { marcarRespondida, obtenerActualizacion } from '../lib/store'
  * Body: `{ actualizacionId, asunto, cuerpo, perfil? }`
  * Si mandas `perfil`, adjunta también ese CV (útil cuando te lo vuelven a pedir).
  */
-export default protegido(async (req) => {
+export const responder = protegido(async (req) => {
   if (req.method !== 'POST') return metodoNoPermitido(['POST'])
 
   const cuerpo = await leerJson(req)
@@ -58,4 +57,3 @@ export default protegido(async (req) => {
   return ok({ mensajeId, para: actualizacion.correoRemitente })
 })
 
-export const config: Config = { path: '/api/responder' }

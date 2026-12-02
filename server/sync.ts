@@ -6,16 +6,27 @@
  * deduplicación ocurre en `store.ts` por el `id` de cada registro.
  */
 
-import type { Oferta, ResultadoSync } from '../../shared/types'
-import { opcional } from './env'
-import { listarMensajes, obtenerHilo, obtenerMensaje, type MensajeGmail } from './gmail'
+import type { Oferta, ResultadoSync } from '../shared/types'
+import { opcional } from './env.js'
+import {
+  listarMensajes,
+  obtenerDireccionPropia,
+  obtenerHilo,
+  obtenerMensaje,
+  type MensajeGmail,
+} from './gmail.js'
 import {
   clasificar,
   construirActualizacion,
   extraerOfertas,
   type PosicionEnHilo,
-} from './parsers'
-import { agregarActualizaciones, agregarOfertas, guardarUltimaSync } from './store'
+} from './parsers.js'
+import {
+  agregarActualizaciones,
+  agregarOfertas,
+  eliminarActualizaciones,
+  guardarUltimaSync,
+} from './store.js'
 
 /**
  * Búsqueda por defecto: portales de empleo + asuntos típicos de RRHH.
@@ -63,6 +74,7 @@ async function posicionEnHilo(mensaje: MensajeGmail): Promise<PosicionEnHilo> {
     return {
       esRespuesta: mios.some((m) => m.fecha < fecha),
       respondida: mios.some((m) => m.fecha > fecha),
+      esPropio: mios.some((m) => m.id === mensaje.id),
     }
   } catch (error) {
     console.error(`[sync] no se pudo leer el hilo ${mensaje.threadId}:`, error)
@@ -70,8 +82,38 @@ async function posicionEnHilo(mensaje: MensajeGmail): Promise<PosicionEnHilo> {
   }
 }
 
-/** Tope de correos por sincronización: cada alerta cuesta una llamada a Gemini. */
+/** Tope de correos por sincronización: cada alerta cuesta una llamada a la IA. */
 const MAXIMO_POR_DEFECTO = 25
+
+/**
+ * Borra de la bandeja las actualizaciones cuyo remitente eres tú.
+ *
+ * Antes de excluir los enviados, tus propias postulaciones entraban como si
+ * fueran correos de RRHH y se quedaron guardadas. No basta con arreglar la
+ * clasificación: `tienePreguntas` se calculó al sincronizarlas y quedó grabado
+ * en la base de datos, así que seguirían saliendo como «Te preguntan» para siempre.
+ *
+ * Se hace en cada sincronización, y no una sola vez, porque es barato y así se
+ * cura solo cualquier resto que se cuele por otra vía.
+ */
+async function limpiarCorreosPropios(): Promise<void> {
+  try {
+    const propia = await obtenerDireccionPropia()
+    if (!propia) return
+
+    // Comparación insensible a mayúsculas: hoy `extraerCorreo` ya normaliza,
+    // pero los registros viejos no tienen por qué haber pasado por ahí.
+    const eliminadas = await eliminarActualizaciones(
+      (a) => (a.correoRemitente ?? '').trim().toLowerCase() === propia,
+    )
+    if (eliminadas > 0) {
+      console.log(`[sync] ${eliminadas} actualizaciones borradas por ser correos tuyos`)
+    }
+  } catch (error) {
+    // Limpiar es accesorio: si falla, la sincronización sigue siendo válida.
+    console.error('[sync] no se pudieron limpiar los correos propios:', error)
+  }
+}
 
 export async function sincronizar(): Promise<ResultadoSync> {
   const consulta = opcional('GMAIL_QUERY') ?? CONSULTA_POR_DEFECTO
@@ -97,18 +139,29 @@ export async function sincronizar(): Promise<ResultadoSync> {
       try {
         ofertas.push(...(await extraerOfertas(mensaje, fuente)))
       } catch (error) {
-        // Una alerta que Gemini no supo parsear no debe tumbar la sincronización
+        // Una alerta que la IA no supo parsear no debe tumbar la sincronización
         // entera: registramos y seguimos con el resto de correos.
         console.error(`[sync] no se pudo extraer ofertas del mensaje ${id}:`, error)
       }
     } else {
-      actualizaciones.push(construirActualizacion(mensaje, await posicionEnHilo(mensaje)))
+      const posicion = await posicionEnHilo(mensaje)
+
+      // Última barrera: el hilo confirma que el mensaje lo mandaste tú aunque
+      // las etiquetas del listado dijeran otra cosa.
+      if (posicion.esPropio) {
+        omitidos++
+        continue
+      }
+
+      actualizaciones.push(construirActualizacion(mensaje, posicion))
     }
   }
 
   if (omitidos > 0) {
     console.log(`[sync] ${omitidos} mensajes omitidos por ser enviados/borradores`)
   }
+
+  await limpiarCorreosPropios()
 
   const resultado: ResultadoSync = {
     revisados: ids.length - omitidos,

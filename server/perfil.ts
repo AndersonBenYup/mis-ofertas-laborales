@@ -1,5 +1,5 @@
 /**
- * Perfil del candidato: los datos reales que se le dan a Gemini para que
+ * Perfil del candidato: los datos reales que se le dan a la IA para que
  * redacte las respuestas.
  *
  * Vive en `assets/perfil.json` para que puedas editarlo sin tocar código. Es
@@ -9,7 +9,7 @@
 
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { PerfilCandidato } from '../../shared/types'
+import type { PerfilCandidato } from '../shared/types'
 
 const RUTA_PERFIL = 'assets/perfil.json'
 

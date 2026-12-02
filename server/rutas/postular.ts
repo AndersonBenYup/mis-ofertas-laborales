@@ -1,8 +1,7 @@
-import type { Config } from '@netlify/functions'
-import { esPerfilValido, leerCV } from '../lib/cv'
-import { enviarCorreo } from '../lib/gmail'
-import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../lib/http'
-import { actualizarOferta, obtenerOferta } from '../lib/store'
+import { esPerfilValido, leerCV } from '../cv.js'
+import { enviarCorreo } from '../gmail.js'
+import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
+import { actualizarOferta, obtenerOferta } from '../store.js'
 
 const esCorreoValido = (valor: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)
 
@@ -14,7 +13,7 @@ const esCorreoValido = (valor: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.
  * Al enviarse, la oferta pasa a estado `postulada` y se registra qué CV se
  * mandó, para que después sepas con qué perfil postulaste a cada empresa.
  */
-export default protegido(async (req) => {
+export const postular = protegido(async (req) => {
   if (req.method !== 'POST') return metodoNoPermitido(['POST'])
 
   const cuerpo = await leerJson(req)
@@ -60,4 +59,3 @@ export default protegido(async (req) => {
   return ok({ mensajeId, adjunto: cv.nombre, oferta: actualizada })
 })
 
-export const config: Config = { path: '/api/postular' }

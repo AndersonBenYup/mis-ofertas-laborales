@@ -2,23 +2,23 @@
 
 Panel personal de búsqueda de empleo. Lee tus correos de Gmail, saca de ahí las
 ofertas y las respuestas de las empresas, y te deja postular eligiendo qué CV
-mandar y responder a los reclutadores con la ayuda de Gemini.
+mandar y responder a los reclutadores con la ayuda de IA (vía OpenRouter).
 
 - **Frontend:** React 19 + TypeScript + Vite + Tailwind CSS
-- **Backend:** Netlify Functions (v2) + Netlify Blobs
-- **IA:** Gemini (Google AI Studio)
+- **Backend:** Vercel Functions + Upstash Redis (Vercel Marketplace) + Vercel Cron
+- **IA:** cualquier modelo de [OpenRouter](https://openrouter.ai) (por defecto `google/gemini-3.5-flash-lite`)
 
 ## Qué hace
 
 1. **Sincroniza Gmail** — busca correos de LinkedIn, Computrabajo, Bumeran e
    Indeed, más cualquier correo con asunto de proceso de selección.
-2. **Extrae las ofertas con Gemini** — de cada correo de alerta saca puesto,
+2. **Extrae las ofertas con IA** — de cada correo de alerta saca puesto,
    empresa, ubicación y URL. Se usa el LLM en vez de expresiones regulares
    porque los portales cambian su maquetado constantemente.
 3. **Separa las respuestas de empresas** — los correos de RRHH van a su propia
    pestaña, marcando cuáles te hacen preguntas.
 4. **Postulas tú** — eliges la oferta, eliges qué CV adjuntar, revisas el
-   borrador que redacta Gemini y envías.
+   borrador que redacta la IA y envías.
 5. **Respondes en el mismo hilo** — la respuesta le llega al reclutador
    enhebrada en su conversación original.
 
@@ -63,9 +63,11 @@ Ve a [Google Cloud Console](https://console.cloud.google.com/) y:
 > personal con tu propia cuenta es suficiente; la verificación completa solo
 > hace falta si la vas a abrir a otras personas.
 
-### 2. Clave de Gemini
+### 2. Clave de OpenRouter
 
-Saca una API key en [Google AI Studio](https://aistudio.google.com/apikey).
+Crea una API key en [OpenRouter](https://openrouter.ai/settings/keys) y
+carga algo de saldo. El modelo se elige con `OPENROUTER_MODEL` (opcional); debe
+admitir _structured outputs_ (filtro disponible en openrouter.ai/models).
 
 ### 3. Variables de entorno
 
@@ -73,7 +75,8 @@ Saca una API key en [Google AI Studio](https://aistudio.google.com/apikey).
 cp .env.example .env
 ```
 
-Rellena `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` y `GEMINI_API_KEY`, y luego
+Rellena `APP_CLAVE`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` y
+`OPENROUTER_API_KEY`, y luego
 genera el refresh token:
 
 ```bash
@@ -89,7 +92,7 @@ Se abre el navegador, aceptas los permisos, y el script te imprime el
 cp assets/perfil.ejemplo.json assets/perfil.json
 ```
 
-Edita `assets/perfil.json` con tus datos **reales**: Gemini redacta las
+Edita `assets/perfil.json` con tus datos **reales**: la IA redacta las
 respuestas solo con lo que ponga ahí, y así no se inventa experiencia que no
 tienes.
 
@@ -100,7 +103,7 @@ Deja tus dos currículums en `assets/cv/`:
 | `CV-Benites-Yupanqui-Anderson-Santiago-FH.pdf` | `tech`    | Formato Harvard — empresas de tecnología               |
 | `CV_Benites_Yupanqui_Anderson_Santiago-FN.pdf` | `general` | Formato normal — empresas que piden otra documentación |
 
-Los nombres se declaran en `netlify/lib/cv.ts` (`PERFILES`) y son también el
+Los nombres se declaran en `server/cv.ts` (`PERFILES`) y son también el
 nombre del adjunto que recibe el reclutador. Si renombras un archivo, actualiza
 esa constante.
 
@@ -116,24 +119,25 @@ cualquiera pueda abrir. Solo las funciones los leen, para adjuntarlos.
 
 ```bash
 npm install
-npm i -g netlify-cli
-netlify dev
+npm i -g vercel
+vercel link        # una vez: enlaza la carpeta con tu proyecto de Vercel
+vercel env pull .env   # opcional: trae las variables (incluida la de Redis)
+vercel dev
 ```
 
-Abre **http://localhost:8888** — no el 5173. `netlify dev` levanta Vite y las
-funciones juntos; con `npm run dev` a secas la web carga pero `/api/*` no
-existe.
+Abre **http://localhost:3000**. `vercel dev` levanta Vite y las funciones de
+`api/` juntos; con `npm run dev` a secas la web carga pero `/api/*` no existe.
 
 ## Scripts
 
-| Comando                                    | Descripción                                |
-| ------------------------------------------ | ------------------------------------------- |
-| `netlify dev`                            | Web + funciones en local (puerto 8888)      |
-| `npm run dev`                            | Solo el frontend (puerto 5173, sin`/api`) |
-| `npm run build`                          | Type-check + build de producción           |
+| Comando                                  | Descripción                                 |
+| ---------------------------------------- | ------------------------------------------- |
+| `vercel dev`                             | Web + funciones en local (puerto 3000)      |
+| `npm run dev`                            | Solo el frontend (puerto 5173, sin `/api`)  |
+| `npm run build`                          | Type-check + build de producción            |
 | `npm run lint`                           | ESLint                                      |
-| `npm run type-check`                     | `tsc -b` sobre app, node y funciones      |
-| `node scripts/obtener-refresh-token.mjs` | Genera el`GMAIL_REFRESH_TOKEN`            |
+| `npm run type-check`                     | `tsc -b` sobre app, node y funciones        |
+| `node scripts/obtener-refresh-token.mjs` | Genera el `GMAIL_REFRESH_TOKEN`             |
 
 ## Endpoints
 
@@ -145,27 +149,54 @@ existe.
 | `PATCH` | `/api/ofertas/:id`     | Cambia estado, CV enviado o correo de contacto      |
 | `GET`   | `/api/actualizaciones` | Correos de empresas sobre tus postulaciones         |
 | `GET`   | `/api/cv`              | Qué CVs hay subidos y cuánto pesan                |
-| `POST`  | `/api/borrador`        | Redacta con Gemini una postulación o una respuesta |
+| `POST`  | `/api/borrador`        | Redacta con IA una postulación o una respuesta     |
 | `POST`  | `/api/postular`        | Envía la postulación con el CV adjunto            |
 | `POST`  | `/api/responder`       | Responde al reclutador en su mismo hilo             |
 
-Además, `netlify/functions/sync-programado.mts` corre cada 3 horas por su
-cuenta. Para cambiar la frecuencia, edita el `schedule` de ese archivo.
+Además, Vercel Cron llama a `GET /api/cron/sync` según `vercel.json` → `crons`
+(por defecto una vez al día, a las 8:00 de Lima). En el plan **Hobby** de Vercel
+los cron solo pueden ejecutarse una vez al día; con **Pro** puedes poner, por
+ejemplo, `0 */3 * * *` (cada 3 horas). Siempre puedes sincronizar a mano con el
+botón de la web.
 
-## Despliegue
+## Estructura
 
-Conecta el repositorio en [netlify.com](https://netlify.com). Netlify detecta
-`netlify.toml` solo. **Antes del primer deploy**, añade las variables de entorno
-en _Site configuration → Environment variables_ (las mismas cuatro del `.env`).
+```
+api/            Rutas de Vercel (una por endpoint; solo delegan en server/)
+server/         Lógica del backend: Gmail, IA, Redis, auth, parsers
+server/rutas/   Un handler por endpoint
+shared/         Tipos compartidos entre frontend y backend
+src/            Frontend React
+assets/         CVs y perfil (se incluyen en las funciones, no son públicos)
+vercel.json     Build, cron, cabeceras, archivos incluidos y fallback del SPA
+```
+
+## Despliegue en Vercel
+
+1. Sube el repositorio a GitHub (**privado**) e impórtalo en
+   [vercel.com/new](https://vercel.com/new). Vercel detecta Vite y lee
+   `vercel.json` solo.
+2. **Base de datos:** en tu proyecto, _Storage → Create Database → Upstash
+   (Redis)_ y conéctala al proyecto. Eso crea `KV_REST_API_URL` y
+   `KV_REST_API_TOKEN` automáticamente.
+3. **Variables de entorno** (_Settings → Environment Variables_):
+   `APP_CLAVE`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`,
+   `GMAIL_REFRESH_TOKEN`, `OPENROUTER_API_KEY`, `CRON_SECRET` y, si quieres,
+   `OPENROUTER_MODEL`, `GMAIL_QUERY` y `SYNC_MAX_CORREOS`.
+4. Despliega (o vuelve a desplegar si añadiste las variables después).
+5. Comprueba `GET /api/health` (con la cabecera `x-clave-acceso`): todas las
+   variables deben salir en `true`.
+
+Desde la terminal también vale: `vercel` (preview) y `vercel --prod`.
 
 ## Detalles de diseño
 
-- **Almacenamiento:** Netlify Blobs, una colección por archivo JSON. A esta
+- **Almacenamiento:** Upstash Redis, una colección por clave JSON. A esta
   escala (una sola persona) evita el problema N+1 al listar. La contrapartida
   asumida es que dos escrituras simultáneas podrían pisarse.
 - **Deduplicación:** por hash de la URL de la oferta, quitando los parámetros de
   seguimiento que cambian en cada correo. Sin URL, se usa empresa + puesto.
-- **Coste de Gemini:** una llamada por correo de alerta. `SYNC_MAX_CORREOS`
+- **Coste de IA:** una llamada por correo de alerta. `SYNC_MAX_CORREOS`
   (25 por defecto) limita cuántos se procesan por sincronización.
 - **Parseo con LLM:** si un correo no se puede parsear, se registra en los logs
   y la sincronización continúa con el resto.

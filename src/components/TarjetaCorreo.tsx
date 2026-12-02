@@ -78,7 +78,7 @@ export function TarjetaCorreo({
             <span className="truncate">
               {actualizacion.respondida ? 'Responder otra vez' : 'Responder'}
               <span className="hidden sm:inline">
-                {actualizacion.respondida ? '' : ' con Gemini'}
+                {actualizacion.respondida ? '' : ' con IA'}
               </span>
             </span>
           </button>

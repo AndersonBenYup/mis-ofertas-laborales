@@ -1,7 +1,7 @@
-/** Helpers para construir respuestas JSON en las funciones de Netlify (v2). */
+/** Helpers para construir respuestas JSON en las funciones de Vercel. */
 
-import type { ApiResponse } from '../../shared/types'
-import { comprobarAcceso } from './auth'
+import type { ApiResponse } from '../shared/types'
+import { comprobarAcceso } from './auth.js'
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' }
 
@@ -29,7 +29,7 @@ export function metodoNoPermitido(permitidos: string[]): Response {
 /**
  * Envoltorio único de todas las funciones HTTP: exige la clave de acceso y
  * convierte cualquier excepción en un JSON 500, en vez del HTML de error por
- * defecto de Netlify.
+ * defecto de Vercel.
  *
  * Al vivir la comprobación aquí, una función nueva queda protegida por el mero
  * hecho de seguir el patrón de las demás; no hay forma de olvidarse de ella.
@@ -43,7 +43,7 @@ export function protegido(
       if (acceso === 'sin-configurar') {
         return fail(
           500,
-          'Falta la variable APP_CLAVE. Defínela en .env (local) y en Netlify → Site configuration → Environment variables.',
+          'Falta la variable APP_CLAVE. Defínela en .env (local) y en Vercel → Settings → Environment Variables.',
         )
       }
       if (acceso === 'denegado') return fail(401, 'Clave de acceso incorrecta')

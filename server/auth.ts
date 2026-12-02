@@ -3,7 +3,7 @@
  *
  * El sitio se publica en internet y las funciones pueden leer tu correo, enviar
  * correo en tu nombre y descargar tus CVs. Sin esta comprobación, cualquiera que
- * llegue a la URL podría hacerlo: los subdominios `.netlify.app` con HTTPS son
+ * llegue a la URL podría hacerlo: los subdominios `.vercel.app` con HTTPS son
  * públicos en los registros de Certificate Transparency, así que no basta con
  * que la dirección sea difícil de adivinar.
  *

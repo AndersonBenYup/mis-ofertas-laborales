@@ -1,17 +1,17 @@
-import type { Config } from '@netlify/functions'
 import type { BorradorRespuesta } from '../../shared/types'
-import { generarJson, type EsquemaGemini } from '../lib/gemini'
-import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../lib/http'
-import { leerPerfil, perfilComoTexto } from '../lib/perfil'
-import { obtenerActualizacion, obtenerOferta } from '../lib/store'
+import { generarJson, type EsquemaJson } from '../ia.js'
+import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
+import { leerPerfil, perfilComoTexto } from '../perfil.js'
+import { obtenerActualizacion, obtenerOferta } from '../store.js'
 
-const ESQUEMA_BORRADOR: EsquemaGemini = {
-  type: 'OBJECT',
+const ESQUEMA_BORRADOR: EsquemaJson = {
+  type: 'object',
   properties: {
-    asunto: { type: 'STRING', description: 'Asunto del correo' },
-    cuerpo: { type: 'STRING', description: 'Cuerpo del correo en texto plano' },
+    asunto: { type: 'string', description: 'Asunto del correo' },
+    cuerpo: { type: 'string', description: 'Cuerpo del correo en texto plano' },
   },
   required: ['asunto', 'cuerpo'],
+  additionalProperties: false,
 }
 
 /**
@@ -32,7 +32,7 @@ const REGLAS = [
 ].join('\n- ')
 
 /**
- * POST /api/borrador — genera con Gemini el texto de un correo.
+ * POST /api/borrador — genera con IA (OpenRouter) el texto de un correo.
  *
  * Body: `{ tipo: 'postulacion', ofertaId }`
  *   o   `{ tipo: 'respuesta', actualizacionId }`
@@ -40,7 +40,7 @@ const REGLAS = [
  *
  * Devuelve el borrador para que lo revises: no envía nada.
  */
-export default protegido(async (req) => {
+export const borrador = protegido(async (req) => {
   if (req.method !== 'POST') return metodoNoPermitido(['POST'])
 
   const cuerpo = await leerJson(req)
@@ -103,7 +103,6 @@ export default protegido(async (req) => {
     return fail(400, "El campo 'tipo' debe ser 'postulacion' o 'respuesta'")
   }
 
-  return ok(await generarJson<BorradorRespuesta>(prompt, ESQUEMA_BORRADOR))
+  return ok(await generarJson<BorradorRespuesta>(prompt, ESQUEMA_BORRADOR, 'borrador'))
 })
 
-export const config: Config = { path: '/api/borrador' }

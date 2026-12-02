@@ -1,8 +1,7 @@
-import type { Config } from '@netlify/functions'
 import type { EstadoPostulacion, Oferta } from '../../shared/types'
-import { esPerfilValido } from '../lib/cv'
-import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../lib/http'
-import { actualizarOferta, listarOfertas } from '../lib/store'
+import { esPerfilValido } from '../cv.js'
+import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
+import { actualizarOferta, listarOfertas } from '../store.js'
 
 const ESTADOS: EstadoPostulacion[] = [
   'nueva',
@@ -19,7 +18,7 @@ const esEstadoValido = (valor: unknown): valor is EstadoPostulacion =>
  * GET   /api/ofertas      — lista todas las ofertas detectadas.
  * PATCH /api/ofertas/:id  — cambia el estado o el perfil de CV de una oferta.
  */
-export default protegido(async (req) => {
+export const ofertas = protegido(async (req) => {
   const url = new URL(req.url)
 
   if (req.method === 'GET') {
@@ -69,4 +68,3 @@ export default protegido(async (req) => {
   return metodoNoPermitido(['GET', 'PATCH'])
 })
 
-export const config: Config = { path: ['/api/ofertas', '/api/ofertas/:id'] }

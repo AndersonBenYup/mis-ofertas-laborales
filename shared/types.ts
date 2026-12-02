@@ -1,8 +1,8 @@
 /**
  * Tipos e interfaces compartidos entre el frontend (src/) y las funciones
- * de Netlify (netlify/functions/).
+ * de Vercel (server/ y api/).
  *
- * En `netlify/` se importan con ruta relativa (`../../shared/types`); en `src/`
+ * En `server/` se importan con ruta relativa (`../shared/types`); en `src/`
  * se puede usar el alias `@shared/types`.
  */
 
@@ -123,7 +123,7 @@ export interface Actualizacion {
 /*                                  Respuestas                                */
 /* -------------------------------------------------------------------------- */
 
-/** Borrador de respuesta generado por Gemini. */
+/** Borrador de respuesta generado por la IA. */
 export interface BorradorRespuesta {
   asunto: string
   cuerpo: string

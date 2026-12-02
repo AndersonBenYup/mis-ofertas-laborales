@@ -8,7 +8,7 @@
 
 import { createHash } from 'node:crypto'
 import type { Actualizacion, FuenteOferta, Oferta } from '../shared/types.js'
-import { generarJson, type EsquemaJson } from './ia.js'
+import { generarJson, type EsquemaJson, type OpcionesIA } from './ia.js'
 import {
   cabecera,
   cuerpoTexto,
@@ -105,7 +105,23 @@ const ESQUEMA_OFERTAS: EsquemaJson = {
         properties: {
           puesto: { type: 'string', description: 'Título del puesto' },
           empresa: { type: 'string', description: 'Nombre de la empresa que contrata' },
-          ubicacion: { type: 'string', description: 'Ciudad o "Remoto". Vacío si no aparece' },
+          ubicacion: {
+            type: 'string',
+            description: 'Ciudad y región/país tal como aparecen (p. ej. "Trujillo, La Libertad"). Vacío si no aparece',
+          },
+          modalidad: {
+            type: 'string',
+            description: '"Remoto", "Híbrido" o "Presencial" si el aviso lo dice; vacío si no',
+          },
+          salario: { type: 'string', description: 'Sueldo tal como lo anuncia; vacío si no aparece' },
+          jornada: {
+            type: 'string',
+            description: 'Tipo de contrato o jornada (tiempo completo, medio tiempo, prácticas…); vacío si no aparece',
+          },
+          resumen: {
+            type: 'string',
+            description: 'Máximo 20 palabras con lo esencial que dice el correo de este empleo (área, requisitos clave). Vacío si el correo no da detalles',
+          },
           enlace: {
             type: 'integer',
             description: 'Número [n] del enlace que abre esta oferta, o 0 si ninguno',
@@ -113,7 +129,7 @@ const ESQUEMA_OFERTAS: EsquemaJson = {
         },
         // El modo estricto exige listar todos los campos: los opcionales
         // llegan como cadena vacía (o 0) y se descartan más abajo.
-        required: ['puesto', 'empresa', 'ubicacion', 'enlace'],
+        required: ['puesto', 'empresa', 'ubicacion', 'modalidad', 'salario', 'jornada', 'resumen', 'enlace'],
         additionalProperties: false,
       },
     },
@@ -126,6 +142,10 @@ interface OfertaExtraida {
   puesto: string
   empresa: string
   ubicacion?: string
+  modalidad?: string
+  salario?: string
+  jornada?: string
+  resumen?: string
   enlace?: number
 }
 
@@ -208,6 +228,7 @@ function urlDeLaOferta(oferta: OfertaExtraida, enlaces: EnlaceCorreo[]): string 
 export async function extraerOfertas(
   mensaje: MensajeGmail,
   fuente: FuenteOferta,
+  opcionesIA?: OpcionesIA,
 ): Promise<Oferta[]> {
   const texto = cuerpoTexto(mensaje).slice(0, 20_000)
   if (texto.trim().length < 40) return []
@@ -223,6 +244,7 @@ export async function extraerOfertas(
     '- Una entrada por empleo distinto. No inventes datos: si un campo no aparece, déjalo vacío.',
     '- "empresa" es quien contrata, nunca el portal (LinkedIn, Computrabajo...).',
     '- Ignora publicidad, cursos, artículos y pies de página.',
+    '- Copia la ciudad, la modalidad, el sueldo y la jornada SOLO si aparecen junto a ese empleo; no los deduzcas.',
     '- En "enlace" pon el número [n] del enlace que abre ESE empleo (normalmente su texto es el título del puesto). Si no lo identificas con seguridad, pon 0.',
     '',
     `Portal de origen: ${fuente}`,
@@ -239,6 +261,7 @@ export async function extraerOfertas(
     prompt,
     ESQUEMA_OFERTAS,
     'ofertas',
+    opcionesIA,
   )
 
   const fechaDeteccion = fechaDelMensaje(mensaje)
@@ -256,6 +279,10 @@ export async function extraerOfertas(
         puesto,
         empresa,
         ubicacion: oferta.ubicacion?.trim() || undefined,
+        modalidad: oferta.modalidad?.trim() || undefined,
+        salario: oferta.salario?.trim() || undefined,
+        jornada: oferta.jornada?.trim() || undefined,
+        resumen: oferta.resumen?.trim() || undefined,
         url,
         fechaDeteccion,
         estado: 'nueva' as const,

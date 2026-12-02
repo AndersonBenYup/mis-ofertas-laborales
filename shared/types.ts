@@ -124,7 +124,16 @@ export interface Oferta {
   fuente: FuenteOferta
   puesto: string
   empresa: string
+  /** Ciudad (y país si aparece), p. ej. «Trujillo, La Libertad». */
   ubicacion?: string
+  /** Remoto, híbrido o presencial, si el aviso lo dice. */
+  modalidad?: string
+  /** Sueldo tal y como lo anuncia el portal. */
+  salario?: string
+  /** Tipo de contrato o jornada (tiempo completo, prácticas, por proyecto…). */
+  jornada?: string
+  /** Una línea con lo esencial del puesto, para reconocer la oferta. */
+  resumen?: string
   url?: string
   /** Fecha del correo que la trajo, en ISO 8601. */
   fechaDeteccion: string

@@ -32,8 +32,25 @@ const API_URL = 'https://openrouter.ai/api/v1/chat/completions'
  */
 const MODELO_POR_DEFECTO = 'openrouter/free'
 
-/** Tope de tokens de salida: un CV adaptado completo cabe holgado en esto. */
-const MAX_TOKENS = 6000
+/**
+ * Tope de tokens de salida. Es alto a propósito: muchos modelos gratuitos
+ * «razonan» antes de contestar y ese razonamiento también consume tokens; con
+ * un tope bajo se lo gastan entero pensando y devuelven la respuesta vacía.
+ */
+const MAX_TOKENS = 16000
+
+/** Tiempo por intento si quien llama no indica otro. */
+const TIEMPO_POR_DEFECTO_MS = 90_000
+
+/** Intentos por petición: el enrutador gratuito elige otro modelo en cada uno. */
+const INTENTOS = 2
+
+export interface OpcionesIA {
+  /** Tiempo máximo de cada intento, en milisegundos. */
+  tiempoMaximoMs?: number
+  /** Número de intentos ante respuesta vacía, tiempo agotado o error 5xx/429. */
+  intentos?: number
+}
 
 /** JSON Schema (subconjunto compatible con el modo `strict` de OpenAI). */
 export interface EsquemaJson {
@@ -47,17 +64,50 @@ export interface EsquemaJson {
 }
 
 interface RespuestaOpenRouter {
-  choices?: { message?: { content?: string | null; refusal?: string | null } }[]
+  choices?: {
+    message?: { content?: string | null; refusal?: string | null; reasoning?: string | null }
+  }[]
   error?: { message?: string; code?: number | string }
 }
 
 const modelo = (): string => opcional('OPENROUTER_MODEL') ?? MODELO_POR_DEFECTO
 
+/** Error que merece otro intento: el siguiente puede caer en otro modelo. */
+class ErrorReintentable extends Error {}
+
 async function generar(
   prompt: string,
   opciones: { temperature: number; response_format?: Record<string, unknown> },
+  { tiempoMaximoMs = TIEMPO_POR_DEFECTO_MS, intentos = INTENTOS }: OpcionesIA = {},
+): Promise<string> {
+  let ultimoError: unknown
+  for (let intento = 1; intento <= intentos; intento++) {
+    try {
+      return await generarUnaVez(prompt, opciones, tiempoMaximoMs)
+    } catch (error) {
+      ultimoError = error
+      const reintentable =
+        error instanceof ErrorReintentable ||
+        (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
+      if (!reintentable) throw error
+      console.warn(`[ia] intento ${intento}/${intentos} fallido:`, (error as Error).message)
+    }
+  }
+  if (ultimoError instanceof Error && ultimoError.name === 'TimeoutError') {
+    throw new Error(
+      'El modelo gratuito tardó demasiado en responder. Vuelve a intentarlo en un momento.',
+    )
+  }
+  throw ultimoError
+}
+
+async function generarUnaVez(
+  prompt: string,
+  opciones: { temperature: number; response_format?: Record<string, unknown> },
+  tiempoMaximoMs: number,
 ): Promise<string> {
   const respuesta = await fetch(API_URL, {
+    signal: AbortSignal.timeout(tiempoMaximoMs),
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -69,6 +119,9 @@ async function generar(
       model: modelo(),
       messages: [{ role: 'user', content: prompt }],
       max_tokens: MAX_TOKENS,
+      // Razonamiento corto: más rápido y deja tokens para la respuesta. Los
+      // modelos que no razonan ignoran este parámetro.
+      reasoning: { effort: 'low' },
       ...opciones,
     }),
   })
@@ -90,15 +143,21 @@ async function generar(
       404: ` — el modelo "${modelo()}" no existe, o no permitiste los modelos gratuitos en https://openrouter.ai/settings/privacy`,
       429: ' — alcanzaste el límite de los modelos gratuitos (unas 50 peticiones al día). Inténtalo más tarde o mañana',
     }
-    throw new Error(`OpenRouter ${estado}: ${detalle}${pistas[estado] ?? ''}`)
+    const mensajeError = `OpenRouter ${estado}: ${detalle}${pistas[estado] ?? ''}`
+    // Saturación o caída momentánea del proveedor gratuito: otro intento suele ir.
+    if (estado >= 500) throw new ErrorReintentable(mensajeError)
+    throw new Error(mensajeError)
   }
 
   const mensaje = datos.choices?.[0]?.message
   if (mensaje?.refusal) throw new Error(`El modelo rechazó la petición: ${mensaje.refusal}`)
 
-  const texto = mensaje?.content
-  if (!texto) throw new Error('OpenRouter devolvió una respuesta vacía')
-  return texto
+  const texto = mensaje?.content?.trim()
+  if (texto) return texto
+  // Algunos modelos dejan la respuesta dentro del razonamiento.
+  const razonamiento = mensaje?.reasoning ?? ''
+  if (opciones.response_format && /\{[\s\S]*\}/.test(razonamiento)) return razonamiento
+  throw new ErrorReintentable('El modelo gratuito devolvió una respuesta vacía')
 }
 
 /**
@@ -122,6 +181,7 @@ export async function generarJson<T>(
   prompt: string,
   esquema: EsquemaJson,
   nombre = 'respuesta',
+  opcionesIA?: OpcionesIA,
 ): Promise<T> {
   const texto = await generar(
     // Se repite en el prompt por si el modelo elegido ignora `response_format`.
@@ -134,6 +194,7 @@ export async function generarJson<T>(
       // Temperatura baja: extraer y adaptar datos no es una tarea creativa.
       temperature: 0.1,
     },
+    opcionesIA,
   )
 
   try {

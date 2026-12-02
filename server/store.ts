@@ -220,3 +220,27 @@ export async function guardarPreparacion(preparacion: Preparacion): Promise<Prep
   return guardada
 }
 
+
+/* -------------------------------------------------------------------------- */
+/*                     Correos de alerta ya procesados                        */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * Sin esta lista, cada sincronización volvía a mandar a la IA los mismos
+ * correos de alerta: con los modelos gratuitos (unas 50 peticiones al día)
+ * eso agotaba la cuota en tres o cuatro sincronizaciones.
+ */
+const CLAVE_PROCESADOS = `${PREFIJO}alertas-procesadas`
+
+/** Devuelve cuáles de estos IDs de mensaje ya se procesaron. */
+export async function alertasYaProcesadas(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const marcas = await store().smismember(CLAVE_PROCESADOS, ids)
+  return new Set(ids.filter((_, i) => marcas[i] === 1))
+}
+
+export async function marcarAlertasProcesadas(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+  const [primero, ...resto] = ids
+  await store().sadd(CLAVE_PROCESADOS, primero, ...resto)
+}

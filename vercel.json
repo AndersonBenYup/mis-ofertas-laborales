@@ -7,11 +7,11 @@
     "api/postular.ts": { "includeFiles": "assets/**" },
     "api/preparacion/[id].ts": {
       "includeFiles": "assets/**",
-      "maxDuration": 60
+      "maxDuration": 300
     },
     "api/responder.ts": { "includeFiles": "assets/cv/**" },
     "api/cv.ts": { "includeFiles": "assets/cv/**" },
-    "api/borrador.ts": { "includeFiles": "assets/perfil.json", "maxDuration": 60 },
+    "api/borrador.ts": { "includeFiles": "assets/perfil.json", "maxDuration": 300 },
     "api/sync.ts": { "maxDuration": 300 },
     "api/cron/sync.ts": { "maxDuration": 300 }
   },

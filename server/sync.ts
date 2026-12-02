@@ -6,7 +6,7 @@
  * deduplicación ocurre en `store.ts` por el `id` de cada registro.
  */
 
-import type { Oferta, ResultadoSync } from '../shared/types.js'
+import type { FuenteOferta, Oferta, ResultadoSync } from '../shared/types.js'
 import { opcional } from './env.js'
 import {
   listarMensajes,
@@ -24,8 +24,10 @@ import {
 import {
   agregarActualizaciones,
   agregarOfertas,
+  alertasYaProcesadas,
   eliminarActualizaciones,
   guardarUltimaSync,
+  marcarAlertasProcesadas,
 } from './store.js'
 
 /**
@@ -116,17 +118,36 @@ async function limpiarCorreosPropios(): Promise<void> {
   }
 }
 
+/** Alertas que se mandan a la IA a la vez. Más satura el límite por minuto gratuito. */
+const EN_PARALELO = 3
+
+/**
+ * Tiempo a partir del cual no se empieza ninguna alerta nueva. Vercel corta la
+ * función a los 300 s; lo que quede sin procesar entra en la siguiente
+ * sincronización, porque solo se marcan como procesadas las que terminaron.
+ */
+const PRESUPUESTO_MS = 200_000
+
+/** Tiempo máximo de cada llamada a la IA durante la sincronización. */
+const TIEMPO_POR_ALERTA_MS = 60_000
+
 export async function sincronizar(): Promise<ResultadoSync> {
+  const inicio = Date.now()
   const consulta = opcional('GMAIL_QUERY') ?? CONSULTA_POR_DEFECTO
   const maximo = Number(opcional('SYNC_MAX_CORREOS') ?? MAXIMO_POR_DEFECTO)
 
   const ids = await listarMensajes(consulta, maximo)
+  const yaProcesadas = await alertasYaProcesadas(ids)
 
   const ofertas: Oferta[] = []
   const actualizaciones = []
+  const alertasPendientes: { mensaje: MensajeGmail; fuente: FuenteOferta }[] = []
   let omitidos = 0
 
   for (const id of ids) {
+    // Alerta ya leída en otra sincronización: no se gasta otra llamada a la IA.
+    if (yaProcesadas.has(id)) continue
+
     const mensaje = await obtenerMensaje(id)
 
     if (esCorreoPropio(mensaje)) {
@@ -137,13 +158,7 @@ export async function sincronizar(): Promise<ResultadoSync> {
     const { tipo, fuente } = clasificar(mensaje)
 
     if (tipo === 'alerta') {
-      try {
-        ofertas.push(...(await extraerOfertas(mensaje, fuente)))
-      } catch (error) {
-        // Una alerta que la IA no supo parsear no debe tumbar la sincronización
-        // entera: registramos y seguimos con el resto de correos.
-        console.error(`[sync] no se pudo extraer ofertas del mensaje ${id}:`, error)
-      }
+      alertasPendientes.push({ mensaje, fuente })
     } else {
       const posicion = await posicionEnHilo(mensaje)
 
@@ -156,6 +171,36 @@ export async function sincronizar(): Promise<ResultadoSync> {
 
       actualizaciones.push(construirActualizacion(mensaje, posicion))
     }
+  }
+
+  // Las alertas, que son las lentas (IA), se procesan de varias en varias.
+  const procesadas: string[] = []
+  let sinTiempo = 0
+  const cola = [...alertasPendientes]
+  const trabajador = async () => {
+    for (let alerta = cola.shift(); alerta; alerta = cola.shift()) {
+      if (Date.now() - inicio > PRESUPUESTO_MS) {
+        sinTiempo++
+        continue
+      }
+      try {
+        ofertas.push(
+          ...(await extraerOfertas(alerta.mensaje, alerta.fuente, {
+            tiempoMaximoMs: TIEMPO_POR_ALERTA_MS,
+          })),
+        )
+        procesadas.push(alerta.mensaje.id)
+      } catch (error) {
+        // Una alerta que la IA no supo parsear no tumba la sincronización: se
+        // registra y se reintentará en la siguiente, porque no se marca.
+        console.error(`[sync] no se pudo extraer ofertas del mensaje ${alerta.mensaje.id}:`, error)
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: EN_PARALELO }, trabajador))
+  await marcarAlertasProcesadas(procesadas)
+  if (sinTiempo > 0) {
+    console.log(`[sync] ${sinTiempo} alertas quedan para la próxima sincronización (sin tiempo)`)
   }
 
   if (omitidos > 0) {

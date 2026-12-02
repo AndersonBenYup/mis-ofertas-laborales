@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { DetallesOferta } from '@/components/DetallesOferta'
 import { EtiquetaEstado } from '@/components/EtiquetaEstado'
 import { Filtros } from '@/components/Filtros'
 import { PanelPostulacion } from '@/components/PanelPostulacion'
@@ -57,8 +58,9 @@ export function Ofertas({ ofertas, cvs, onCambio, filtroInicial = 'nueva' }: Pro
       if (filtro !== 'todas' && oferta.estado !== filtro) return false
       if (!termino) return true
       return (
-        oferta.empresa.toLowerCase().includes(termino) ||
-        oferta.puesto.toLowerCase().includes(termino)
+        [oferta.empresa, oferta.puesto, oferta.ubicacion, oferta.modalidad, oferta.resumen]
+          .filter(Boolean)
+          .some((campo) => campo!.toLowerCase().includes(termino))
       )
     })
   }, [ofertas, filtro, busqueda])
@@ -79,7 +81,7 @@ export function Ofertas({ ofertas, cvs, onCambio, filtroInicial = 'nueva' }: Pro
         <input
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
-          placeholder="Buscar empresa o puesto…"
+          placeholder="Buscar empresa, puesto o ciudad…"
           className="campo pl-9"
         />
       </div>
@@ -110,10 +112,11 @@ export function Ofertas({ ofertas, cvs, onCambio, filtroInicial = 'nueva' }: Pro
               <h3 className="mt-3 font-medium leading-snug tracking-tight text-white">
                 {oferta.puesto}
               </h3>
-              <p className="mt-1 text-sm text-noche-300">{oferta.empresa}</p>
+              <div className="mt-2">
+                <DetallesOferta oferta={oferta} />
+              </div>
 
               <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-noche-500">
-                {oferta.ubicacion && <span>{oferta.ubicacion}</span>}
                 {oferta.cvAdaptado && !oferta.perfilEnviado && (
                   <span className="text-brand-300/90">CV adaptado ✓</span>
                 )}

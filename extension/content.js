@@ -220,6 +220,9 @@
       .ok { background: rgba(16,185,129,.12); color: #6ee7b7; }
       .err { background: rgba(244,63,94,.12); color: #fda4af; }
       a { color: #c4b5fd; }
+      .detalle { margin-top: 8px; padding: 8px 9px; border-radius: 8px; background: #1a1428; color: #c9c0de;
+        font-size: 12px; line-height: 1.5; }
+      .detalle b { color: #fff; } .detalle div { color: #a69cbf; margin-top: 3px; }
     </style>
     <button class="flotante" title="Asistente de postulación">✦ Mis Ofertas</button>
     <div class="panel oculto"></div>`
@@ -273,7 +276,7 @@
       .map(
         (o) =>
           `<option value="${escapar(o.id)}" ${o.id === actual?.id ? 'selected' : ''}>${escapar(
-            `${o.puesto} — ${o.empresa}`,
+            [o.puesto, o.empresa, o.ubicacion].filter(Boolean).join(' — '),
           )}</option>`,
       )
       .join('')
@@ -287,6 +290,19 @@
           : 'No reconocí la oferta de esta página. Elígela:'
       }</div>
       <select class="selector"><option value="">— Elige la oferta —</option>${opciones}</select>
+      ${
+        actual
+          ? `<div class="detalle">🏢 <b>${escapar(actual.empresa)}</b>${[
+              actual.ubicacion && `📍 ${actual.ubicacion}`,
+              actual.modalidad && `🏠 ${actual.modalidad}`,
+              actual.jornada && `🕒 ${actual.jornada}`,
+              actual.salario && `💰 ${actual.salario}`,
+            ]
+              .filter(Boolean)
+              .map((d) => ` · ${escapar(d)}`)
+              .join('')}${actual.resumen ? `<div>${escapar(actual.resumen)}</div>` : ''}</div>`
+          : ''
+      }
       ${mensaje ? `<div class="msg ${mensaje.tipo}">${escapar(mensaje.texto)}</div>` : ''}
       ${
         !actual

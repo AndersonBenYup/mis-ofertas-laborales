@@ -120,7 +120,10 @@ export async function adaptarCV(
     cvComoTexto(base),
   ].join('\n')
 
-  const propuesta = await generarJson<unknown>(prompt, ESQUEMA_CV, 'cv_adaptado')
+  // Dos intentos de hasta 2 minutos caben en los 300 s de la función.
+  const propuesta = await generarJson<unknown>(prompt, ESQUEMA_CV, 'cv_adaptado', {
+    tiempoMaximoMs: 120_000,
+  })
   return sanearCVAdaptado(base, propuesta)
 }
 
@@ -180,6 +183,7 @@ export async function responderPreguntas(
     prompt,
     ESQUEMA_RESPUESTAS,
     'respuestas',
+    { tiempoMaximoMs: 120_000 },
   )
   const lista = Array.isArray(respuestas) ? respuestas : []
 

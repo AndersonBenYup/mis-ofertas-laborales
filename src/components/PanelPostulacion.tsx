@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CompositorCorreo, type DatosEnvio } from '@/components/CompositorCorreo'
+import { DetallesOferta } from '@/components/DetallesOferta'
 import * as api from '@/lib/api'
 import { enlaceBusqueda, enlaceCorreo } from '@/lib/enlaces'
 import { correosEnTexto } from '@shared/correos'
@@ -240,9 +241,12 @@ export function PanelPostulacion({ oferta, cvs, onCambio, onCerrar }: Props) {
               <h2 className="truncate text-base font-semibold tracking-tight text-white">
                 {oferta.puesto}
               </h2>
-              <p className="mt-0.5 truncate text-sm text-noche-400">
-                {oferta.empresa} · {oferta.fuente}
-                <span className="ml-2 text-xs text-noche-500">
+              <div className="mt-1">
+                <DetallesOferta oferta={oferta} compacto />
+              </div>
+              <p className="mt-1 text-xs text-noche-500">
+                {oferta.fuente}
+                <span className="ml-2">
                   {estadoGuardado === 'guardado'
                     ? '✓ guardado'
                     : estadoGuardado === 'guardando'

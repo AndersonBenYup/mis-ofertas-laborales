@@ -9,7 +9,7 @@
 
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { PerfilCandidato } from '../shared/types'
+import type { PerfilCandidato } from '../shared/types.js'
 
 const RUTA_PERFIL = 'assets/perfil.json'
 

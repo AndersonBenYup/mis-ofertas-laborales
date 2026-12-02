@@ -11,7 +11,7 @@
  */
 
 import { Redis } from '@upstash/redis'
-import type { Actualizacion, Oferta, ResultadoSync } from '../shared/types'
+import type { Actualizacion, Oferta, ResultadoSync } from '../shared/types.js'
 
 /** Prefijo de todas las claves, por si la base de datos se comparte. */
 const PREFIJO = 'ofertas-laborales:'

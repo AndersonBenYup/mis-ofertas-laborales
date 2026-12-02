@@ -8,7 +8,7 @@
 
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import type { CVAlmacenado, PerfilCV } from '../shared/types'
+import type { CVAlmacenado, PerfilCV } from '../shared/types.js'
 
 /** Carpeta de los CVs, relativa a la raíz del proyecto. */
 const CARPETA_CV = 'assets/cv'

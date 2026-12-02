@@ -1,4 +1,4 @@
-import type { Actualizacion } from '../../shared/types'
+import type { Actualizacion } from '../../shared/types.js'
 import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
 import { actualizarActualizacion, listarActualizaciones } from '../store.js'
 

@@ -1,4 +1,4 @@
-import type { EstadoPostulacion, Oferta } from '../../shared/types'
+import type { EstadoPostulacion, Oferta } from '../../shared/types.js'
 import { esPerfilValido } from '../cv.js'
 import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
 import { actualizarOferta, listarOfertas } from '../store.js'

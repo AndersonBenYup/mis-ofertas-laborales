@@ -7,7 +7,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import type { Actualizacion, FuenteOferta, Oferta } from '../shared/types'
+import type { Actualizacion, FuenteOferta, Oferta } from '../shared/types.js'
 import { generarJson, type EsquemaJson } from './ia.js'
 import {
   cabecera,

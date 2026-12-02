@@ -6,7 +6,7 @@
  * deduplicación ocurre en `store.ts` por el `id` de cada registro.
  */
 
-import type { Oferta, ResultadoSync } from '../shared/types'
+import type { Oferta, ResultadoSync } from '../shared/types.js'
 import { opcional } from './env.js'
 import {
   listarMensajes,

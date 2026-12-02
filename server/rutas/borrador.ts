@@ -1,4 +1,4 @@
-import type { BorradorRespuesta } from '../../shared/types'
+import type { BorradorRespuesta } from '../../shared/types.js'
 import { generarJson, type EsquemaJson } from '../ia.js'
 import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
 import { leerPerfil, perfilComoTexto } from '../perfil.js'

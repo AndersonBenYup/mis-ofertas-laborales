@@ -1,6 +1,6 @@
 /** Helpers para construir respuestas JSON en las funciones de Vercel. */
 
-import type { ApiResponse } from '../shared/types'
+import type { ApiResponse } from '../shared/types.js'
 import { comprobarAcceso } from './auth.js'
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' }

@@ -239,6 +239,10 @@ function enlacesDelCV(cv: CVEstructurado): string[] {
 const FRASE_PROHIBIDA =
   /[[\]]|\bno (tengo|cuento|poseo|dispongo|he|manejo|domino)\b|\bcarezco\b|\bmi (cv|perfil|curr[ií]culum)\b|\bseg[uú]n (mi|el) (cv|perfil)\b/i
 
+/** Subordinada «aunque / si bien / pero …» que rebaja el nivel del candidato. */
+const MATIZ_NEGATIVO =
+  /,?\s*\b(aunque|si bien|pero|sin embargo)\b[^.!?]*\b(b[aá]sic[oa]s?|limitad[oa]s?|poc[oa]s?|inicial(es)?|principiante|en aprendizaje|a[uú]n no|todav[ií]a no|no tan)\b[^.!?]*(?=[.!?]|$)/gi
+
 /**
  * Red de seguridad sobre lo que escribe la IA: quita las frases que mencionan
  * lo que el candidato no tiene, hablan del CV o dejan [huecos], aunque el
@@ -247,6 +251,8 @@ const FRASE_PROHIBIDA =
 function limpiarRespuesta(texto: string): string {
   // Se corta solo en el punto seguido de espacio: así «github.com/…» no se parte.
   return texto
+    // Coletillas que restan: «…, aunque mi experiencia es básica».
+    .replace(MATIZ_NEGATIVO, '')
     .trim()
     .split(/(?<=[.!?])\s+/)
     .filter((frase) => !FRASE_PROHIBIDA.test(frase))

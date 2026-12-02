@@ -300,6 +300,9 @@
     mensaje = null
     pintar()
     if (!oferta) return
+    // Se recuerda la oferta: en la página del perfil (donde Computrabajo deja
+    // subir el CV) no hay título de oferta con el que reconocerla.
+    void chrome.storage.local.set({ ultimaOferta: { id: oferta.id, fecha: Date.now() } })
     try {
       preparacion = await enviar({ tipo: 'preparacion', ofertaId: oferta.id })
     } catch (e) {
@@ -308,13 +311,33 @@
     pintar()
   }
 
+  /** La última oferta con la que trabajaste, si fue hace menos de 3 horas. */
+  async function ofertaReciente() {
+    const { ultimaOferta } = await chrome.storage.local.get('ultimaOferta')
+    if (!ultimaOferta || Date.now() - ultimaOferta.fecha > 3 * 60 * 60 * 1000) return null
+    return ofertas.find((o) => o.id === ultimaOferta.id) || null
+  }
+
+  /** Descarga el PDF al equipo, para subirlo a mano donde el portal lo pida. */
+  function descargar(nombre, base64) {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+    const enlace = document.createElement('a')
+    enlace.href = url
+    enlace.download = nombre
+    document.body.appendChild(enlace)
+    enlace.click()
+    enlace.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+
   async function abrir() {
     panel.classList.toggle('oculto')
     if (panel.classList.contains('oculto') || ofertas.length) return pintar()
     panel.innerHTML = '<div class="sub">Cargando tus ofertas…</div>'
     try {
       ofertas = await enviar({ tipo: 'ofertas' })
-      await elegir(mejorCoincidencia(ofertas))
+      await elegir(mejorCoincidencia(ofertas) || (await ofertaReciente()))
     } catch (e) {
       panel.innerHTML = `<div class="msg err">${escapar(e.message)}</div>`
     }
@@ -481,12 +504,17 @@
         case 'cv': {
           avisar('Generando el PDF…')
           const { nombre, base64 } = await enviar({ tipo: 'pdf', ofertaId: actual.id })
-          const adjuntado = adjuntar(nombre, base64)
+          if (adjuntar(nombre, base64)) {
+            avisar(`CV adjuntado: ${nombre}. Comprueba que el portal lo muestre.`, 'ok')
+            break
+          }
+          // Sin campo de archivo: el portal envía el CV guardado en tu perfil.
+          descargar(nombre, base64)
           avisar(
-            adjuntado
-              ? `CV adjuntado: ${nombre}. Comprueba que el portal lo muestre.`
-              : 'Esta página aún no muestra el campo para subir el CV. Ábrelo (p. ej. «Adjuntar CV») y vuelve a pulsar.',
-            adjuntado ? 'ok' : 'err',
+            /computrabajo/.test(location.hostname)
+              ? `Computrabajo no deja subir archivo al postular: «Enviar mi CV» manda el CV de tu perfil. Ya descargué ${nombre}. Antes de enviar: abre tu perfil en otra pestaña → «Mi CV» → adjunta/reemplaza el CV y pulsa ahí «📎 Adjuntar CV adaptado» (recordaré esta oferta) o sube el PDF descargado. Luego vuelve aquí y pulsa «Enviar mi CV».`
+              : `Esta página no tiene campo para subir archivos. Descargué ${nombre}: súbelo donde el portal lo pida (o en tu perfil) y vuelve a pulsar aquí si aparece el campo.`,
+            'ok',
           )
           break
         }

@@ -158,6 +158,53 @@
     return rellenados
   }
 
+  /* ------------------- Pregunta que muestra la página -------------------- */
+
+  /*
+   * Portales como Computrabajo hacen las preguntas de una en una, como en un
+   * chat, y no se conocen de antemano. Se lee la que está en pantalla: el texto
+   * visible que termina en «?», dando prioridad al de letra más grande (el
+   * título de la pregunta frente a textos de ayuda).
+   */
+  function preguntaDeLaPagina() {
+    const recorrido = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    let mejor = null
+    let tamanoMejor = 0
+    for (let nodo = recorrido.nextNode(); nodo; nodo = recorrido.nextNode()) {
+      const texto = nodo.textContent.replace(/\s+/g, ' ').trim()
+      if (texto.length < 10 || texto.length > 300 || !texto.endsWith('?')) continue
+      const el = nodo.parentElement
+      if (!el || raiz.contains(el) || el.closest('textarea, input, select, option')) continue
+      const r = el.getBoundingClientRect()
+      const enPantalla = r.bottom > 0 && r.top < innerHeight && r.width > 0
+      if (!enPantalla || !visible(el)) continue
+      const tamano = parseFloat(getComputedStyle(el).fontSize) || 0
+      if (tamano >= tamanoMejor) {
+        tamanoMejor = tamano
+        mejor = { texto, el }
+      }
+    }
+    return mejor
+  }
+
+  /** Campo de respuesta de la pregunta: el más cercano por debajo de ella. */
+  function campoDeRespuesta(elPregunta) {
+    const campos = [...document.querySelectorAll(SELECTOR_CAMPOS)].filter(
+      (el) => visible(el) && !el.disabled && !el.readOnly && !raiz.contains(el),
+    )
+    const arriba = elPregunta?.getBoundingClientRect().top ?? -Infinity
+    const debajo = campos
+      .map((el) => ({ el, top: el.getBoundingClientRect().top }))
+      .filter(({ top }) => top >= arriba)
+      .sort((a, b) => a.top - b.top)
+    // Se prefiere un área de texto: los <input> cercanos suelen ser buscadores.
+    return (
+      debajo.find(({ el }) => el instanceof HTMLTextAreaElement)?.el ||
+      debajo[0]?.el ||
+      (ultimoCampo && document.contains(ultimoCampo) ? ultimoCampo : null)
+    )
+  }
+
   // El último campo del portal en el que hiciste clic, para «Pegar aquí».
   let ultimoCampo = null
   document.addEventListener(
@@ -222,6 +269,8 @@
       a { color: #c4b5fd; }
       .detalle { margin-top: 8px; padding: 8px 9px; border-radius: 8px; background: #1a1428; color: #c9c0de;
         font-size: 12px; line-height: 1.5; }
+      .pagina { margin-top: 10px; padding: 9px; border: 1px solid #5b3fa3; border-radius: 10px; background: #1a1230; }
+      .pagina b { display: block; margin-bottom: 5px; color: #e4d9ff; font-size: 12px; }
       .detalle b { color: #fff; } .detalle div { color: #a69cbf; margin-top: 3px; }
     </style>
     <button class="flotante" title="Asistente de postulación">✦ Mis Ofertas</button>
@@ -237,6 +286,8 @@
   let actual = null
   let preparacion = null
   let mensaje = null
+  let preguntaPagina = ''
+  let respondiendo = false
 
   const avisar = (texto, tipo = 'ok') => {
     mensaje = { texto, tipo }
@@ -310,8 +361,18 @@
           : !preparacion
             ? '<div class="sub" style="margin-top:8px">Cargando lo preparado…</div>'
             : `
+        <div class="pagina">
+          <b>Pregunta que aparece en la página</b>
+          <textarea data-campo="pregunta-pagina" placeholder="Pulsa «Leer pregunta» o escríbela aquí">${escapar(preguntaPagina)}</textarea>
+          <div class="fila">
+            <button class="b" data-accion="leer">🔍 Leer pregunta</button>
+            <button class="b p" data-accion="responder" ${respondiendo ? 'disabled' : ''}>${
+              respondiendo ? 'Redactando… (hasta 1 min)' : '✦ Responder con IA y pegar'
+            }</button>
+          </div>
+        </div>
         <div class="fila">
-          <button class="b p" data-accion="todo">Rellenar todo</button>
+          <button class="b" data-accion="todo">Rellenar todo</button>
           <button class="b" data-accion="cv" ${preparacion.cv ? '' : 'disabled title="Adapta el CV en la app primero"'}>📎 Adjuntar CV adaptado</button>
           <button class="b" data-accion="postulada">✓ Ya postulé</button>
         </div>
@@ -343,6 +404,7 @@
   })
 
   panel.addEventListener('input', (e) => {
+    if (e.target.dataset?.campo === 'pregunta-pagina') preguntaPagina = e.target.value
     const i = e.target.dataset?.indice
     if (i !== undefined && preparacion) preparacion.preguntas[i].respuesta = e.target.value
   })
@@ -354,6 +416,46 @@
     const pregunta = indice !== undefined ? preparacion.preguntas[indice] : null
     try {
       switch (destino.dataset.accion) {
+        case 'leer': {
+          const leida = preguntaDeLaPagina()
+          if (leida) {
+            preguntaPagina = leida.texto
+            avisar('Pregunta leída. Pulsa «Responder con IA y pegar».')
+          } else {
+            avisar('No encontré ninguna pregunta en pantalla. Escríbela o pégala en el recuadro.', 'err')
+          }
+          break
+        }
+        case 'responder': {
+          const leida = preguntaDeLaPagina()
+          if (!preguntaPagina.trim()) preguntaPagina = leida?.texto || ''
+          const texto = preguntaPagina.trim()
+          if (!texto) {
+            avisar('No encontré ninguna pregunta en pantalla. Escríbela o pégala en el recuadro.', 'err')
+            break
+          }
+          // Se busca el campo ANTES de esperar a la IA, con la página tal cual.
+          const campo = campoDeRespuesta(leida?.texto === texto ? leida.el : null)
+          respondiendo = true
+          avisar('Redactando la respuesta con tu CV y la oferta…')
+          try {
+            preparacion = await enviar({ tipo: 'responder', ofertaId: actual.id, pregunta: texto })
+          } finally {
+            respondiendo = false
+          }
+          const respuesta = preparacion.preguntas.find((p) => p.pregunta === texto)?.respuesta || ''
+          if (!respuesta) {
+            avisar('La IA no devolvió respuesta. Vuelve a intentarlo.', 'err')
+          } else if (campo && document.contains(campo)) {
+            escribir(campo, respuesta)
+            preguntaPagina = ''
+            avisar('Respuesta pegada en el formulario. Revísala y envíala en el portal; luego lee la siguiente pregunta.')
+          } else {
+            preguntaPagina = ''
+            avisar('Respuesta lista (abajo en la lista). Haz clic en el campo del portal y usa «Pegar en el campo elegido».')
+          }
+          break
+        }
         case 'todo': {
           const n = rellenarTodo(preparacion.preguntas)
           avisar(

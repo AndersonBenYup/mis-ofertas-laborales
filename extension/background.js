@@ -63,6 +63,12 @@ const ACCIONES = {
   ofertas: () => pedirJson('/api/ofertas'),
   preparacion: ({ ofertaId }) => pedirJson(`/api/preparacion/${encodeURIComponent(ofertaId)}`),
   pdf: ({ ofertaId }) => pdfAdaptado(ofertaId),
+  // Responde con IA una pregunta leída de la página; se guarda con las demás.
+  responder: ({ ofertaId, pregunta }) =>
+    pedirJson(`/api/preparacion/${encodeURIComponent(ofertaId)}`, {
+      metodo: 'POST',
+      cuerpo: { accion: 'respuestas', preguntas: [pregunta] },
+    }),
   postulada: ({ ofertaId, conCVAdaptado }) =>
     pedirJson(`/api/ofertas/${encodeURIComponent(ofertaId)}`, {
       metodo: 'PATCH',

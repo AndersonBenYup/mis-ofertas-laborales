@@ -73,7 +73,12 @@ async function obtenerAccessToken(): Promise<string> {
   }
 
   if (!respuesta.ok || !datos.access_token) {
-    const detalle = datos.error_description ?? datos.error ?? `HTTP ${respuesta.status}`
+    // Se muestran el código y la descripción: Google responde "Unauthorized"
+    // tanto para `invalid_client` (secret incorrecto) como para
+    // `unauthorized_client` (token emitido para otro Client ID).
+    const detalle =
+      [datos.error, datos.error_description].filter(Boolean).join(': ') ||
+      `HTTP ${respuesta.status}`
     throw new Error(
       `No se pudo renovar el token de Gmail: ${detalle}. Si dice "invalid_grant", el refresh token caducó o fue revocado: vuelve a generarlo.`,
     )

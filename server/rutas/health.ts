@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { metodoNoPermitido, ok, protegido } from '../http.js'
 import { leerUltimaSync } from '../store.js'
 
@@ -22,6 +23,16 @@ export const health = protegido(async (req) => {
         (process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL)?.trim(),
       ),
     },
+    // Huella corta (SHA-256, 8 caracteres) y longitud de cada credencial de
+    // Gmail: permite comprobar que el valor desplegado es idéntico al del .env
+    // local sin exponerlo. Ocho caracteres de hash no permiten reconstruirlo.
+    huellas: Object.fromEntries(
+      ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN'].map((nombre) => {
+        const valor = process.env[nombre]?.trim() ?? ''
+        const hash = createHash('sha256').update(valor).digest('hex').slice(0, 8)
+        return [nombre, valor ? `${hash} (len ${valor.length})` : 'vacía']
+      }),
+    ),
     // Si la base de datos aún no está conectada, el resto del diagnóstico sigue
     // siendo útil: por eso no se deja que el error tumbe la respuesta.
     ultimaSync: await leerUltimaSync().catch(() => null),

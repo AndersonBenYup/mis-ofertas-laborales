@@ -1,5 +1,5 @@
 import type { EstadoPostulacion, Oferta } from '../../shared/types.js'
-import { esPerfilValido } from '../cv.js'
+import { esPerfilEnvioValido } from '../cv.js'
 import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
 import { actualizarOferta, listarOfertas } from '../store.js'
 
@@ -45,8 +45,8 @@ export const ofertas = protegido(async (req) => {
     }
 
     if (cuerpo.perfilEnviado !== undefined) {
-      if (!esPerfilValido(cuerpo.perfilEnviado)) {
-        return fail(400, 'Perfil de CV inválido. Válidos: tech, general')
+      if (!esPerfilEnvioValido(cuerpo.perfilEnviado)) {
+        return fail(400, 'Perfil de CV inválido. Válidos: tech, general, adaptado')
       }
       cambios.perfilEnviado = cuerpo.perfilEnviado
     }

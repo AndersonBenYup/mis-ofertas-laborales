@@ -17,12 +17,20 @@ mandar y responder a los reclutadores con la ayuda de IA (vía OpenRouter).
    porque los portales cambian su maquetado constantemente.
 3. **Separa las respuestas de empresas** — los correos de RRHH van a su propia
    pestaña, marcando cuáles te hacen preguntas.
-4. **Postulas tú** — eliges la oferta, eliges qué CV adjuntar, revisas el
-   borrador que redacta la IA y envías.
-5. **Respondes en el mismo hilo** — la respuesta le llega al reclutador
+4. **Preparas cada postulación** — la app lee la descripción de la oferta (o la
+   pegas), la IA **adapta tu CV** a ella sin inventar nada y lo editas en la
+   propia app; también **responde las preguntas** del formulario de postulación
+   para que las revises y las copies.
+5. **Postulas tú** — por correo, con el CV adaptado en PDF y un borrador que
+   revisas antes de enviar, o descargando el PDF para subirlo al portal.
+6. **Respondes en el mismo hilo** — la respuesta le llega al reclutador
    enhebrada en su conversación original.
 
 Nada sale por correo sin que tú lo leas y le des a enviar.
+
+**Para recibir las ofertas**, crea alertas de empleo con tu Gmail en LinkedIn
+(Empleos → Alertas), Computrabajo (Alertas de empleo) y Bumeran (Avisos por
+correo) con los puestos y ciudades que te interesan.
 
 ## Puesta en marcha
 
@@ -65,9 +73,20 @@ Ve a [Google Cloud Console](https://console.cloud.google.com/) y:
 
 ### 2. Clave de OpenRouter
 
-Crea una API key en [OpenRouter](https://openrouter.ai/settings/keys) y
-carga algo de saldo. El modelo se elige con `OPENROUTER_MODEL` (opcional); debe
-admitir _structured outputs_ (filtro disponible en openrouter.ai/models).
+Crea una API key en [OpenRouter](https://openrouter.ai/settings/keys). Por
+defecto se usa **`openrouter/free`**, que elige en cada llamada un modelo
+gratuito: no necesitas saldo. Dos condiciones de los modelos gratis:
+
+- **Actívalos** en [Settings → Privacy](https://openrouter.ai/settings/privacy)
+  (permitir los proveedores gratuitos). Sin eso, OpenRouter responde 404. Ten en
+  cuenta que esos proveedores pueden registrar lo que se les envía: tu CV y el
+  texto de los correos.
+- **~50 peticiones al día.** Una sincronización gasta una por correo de alerta
+  (máximo `SYNC_MAX_CORREOS`, 15 por defecto) y cada «Adaptar CV», «Responder
+  preguntas» o borrador de correo, una más.
+
+Para fijar un modelo concreto, pon `OPENROUTER_MODEL` (p. ej.
+`nvidia/nemotron-3.5-lightning:free`).
 
 ### 3. Variables de entorno
 
@@ -100,12 +119,18 @@ Deja tus dos currículums en `assets/cv/`:
 
 | Archivo                                        | Perfil    | Para qué                                               |
 | ---------------------------------------------- | --------- | ------------------------------------------------------ |
-| `CV-Benites-Yupanqui-Anderson-Santiago-FH.pdf` | `tech`    | Formato Harvard — empresas de tecnología               |
+| `CV-Anderson-Benites-Yupanqui-FH.pdf`          | `tech`    | Formato Harvard — empresas de tecnología               |
 | `CV_Benites_Yupanqui_Anderson_Santiago-FN.pdf` | `general` | Formato normal — empresas que piden otra documentación |
 
 Los nombres se declaran en `server/cv.ts` (`PERFILES`) y son también el
 nombre del adjunto que recibe el reclutador. Si renombras un archivo, actualiza
 esa constante.
+
+Además, **`assets/cv-base.json`** es tu CV en datos: de él parte la IA para
+adaptar el CV a cada oferta, y con él se genera el PDF. Si cambias tu CV,
+actualiza también este archivo (plantilla en `assets/cv-base.ejemplo.json`).
+Al adaptar, el servidor descarta todo lo que no esté en él: puestos, empresas,
+fechas o tecnologías nuevas y cualquier cifra que no aparezca en el original.
 
 Están fuera de `public/` a propósito: así no quedan publicados en una URL que
 cualquiera pueda abrir. Solo las funciones los leen, para adjuntarlos.
@@ -150,6 +175,9 @@ Abre **http://localhost:3000**. `vercel dev` levanta Vite y las funciones de
 | `GET`   | `/api/actualizaciones` | Correos de empresas sobre tus postulaciones         |
 | `GET`   | `/api/cv`              | Qué CVs hay subidos y cuánto pesan                |
 | `POST`  | `/api/borrador`        | Redacta con IA una postulación o una respuesta     |
+| `GET`   | `/api/preparacion/:id` | Preparación de una oferta (`?formato=pdf`: CV en PDF) |
+| `PUT`   | `/api/preparacion/:id` | Guarda descripción, CV adaptado y respuestas editados |
+| `POST`  | `/api/preparacion/:id` | `accion`: `descripcion`, `cv` o `respuestas` (IA)     |
 | `POST`  | `/api/postular`        | Envía la postulación con el CV adjunto            |
 | `POST`  | `/api/responder`       | Responde al reclutador en su mismo hilo             |
 
@@ -197,6 +225,6 @@ Desde la terminal también vale: `vercel` (preview) y `vercel --prod`.
 - **Deduplicación:** por hash de la URL de la oferta, quitando los parámetros de
   seguimiento que cambian en cada correo. Sin URL, se usa empresa + puesto.
 - **Coste de IA:** una llamada por correo de alerta. `SYNC_MAX_CORREOS`
-  (25 por defecto) limita cuántos se procesan por sincronización.
+  (15 por defecto) limita cuántos se procesan por sincronización.
 - **Parseo con LLM:** si un correo no se puede parsear, se registra en los logs
   y la sincronización continúa con el resto.

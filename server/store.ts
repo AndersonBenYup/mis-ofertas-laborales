@@ -11,7 +11,7 @@
  */
 
 import { Redis } from '@upstash/redis'
-import type { Actualizacion, Oferta, ResultadoSync } from '../shared/types.js'
+import type { Actualizacion, Oferta, Preparacion, ResultadoSync } from '../shared/types.js'
 
 /** Prefijo de todas las claves, por si la base de datos se comparte. */
 const PREFIJO = 'ofertas-laborales:'
@@ -19,6 +19,7 @@ const PREFIJO = 'ofertas-laborales:'
 const CLAVE_OFERTAS = `${PREFIJO}ofertas`
 const CLAVE_ACTUALIZACIONES = `${PREFIJO}actualizaciones`
 const CLAVE_SYNC = `${PREFIJO}ultima-sync`
+const clavePreparacion = (ofertaId: string) => `${PREFIJO}preparacion:${ofertaId}`
 
 let cliente: Redis | null = null
 
@@ -189,3 +190,33 @@ export async function guardarUltimaSync(resultado: ResultadoSync): Promise<void>
 export async function leerUltimaSync(): Promise<ResultadoSync | null> {
   return (await store().get<ResultadoSync>(CLAVE_SYNC)) ?? null
 }
+
+/* -------------------------------------------------------------------------- */
+/*                         Preparación de postulaciones                       */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * Cada oferta guarda su preparación (descripción, CV adaptado, preguntas) en
+ * una clave propia. Un CV pesa varios KB: meterlo en la colección de ofertas
+ * haría que cada listado descargara todos los CVs adaptados.
+ */
+
+export const preparacionVacia = (ofertaId: string): Preparacion => ({
+  ofertaId,
+  descripcion: '',
+  cv: null,
+  preguntas: [],
+  actualizada: null,
+})
+
+export async function obtenerPreparacion(ofertaId: string): Promise<Preparacion> {
+  const guardada = await store().get<Preparacion>(clavePreparacion(ofertaId))
+  return guardada ? { ...preparacionVacia(ofertaId), ...guardada, ofertaId } : preparacionVacia(ofertaId)
+}
+
+export async function guardarPreparacion(preparacion: Preparacion): Promise<Preparacion> {
+  const guardada: Preparacion = { ...preparacion, actualizada: new Date().toISOString() }
+  await store().set(clavePreparacion(preparacion.ofertaId), guardada)
+  return guardada
+}
+

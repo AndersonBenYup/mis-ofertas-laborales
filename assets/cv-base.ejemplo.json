@@ -1,0 +1,30 @@
+{
+  "nombre": "Nombre Apellido",
+  "contacto": ["Ciudad, País · +51 900000000 · correo@ejemplo.com", "github.com/usuario · linkedin.com/in/usuario"],
+  "resumen": "Dos o tres frases sobre quién eres, qué sabes hacer y qué buscas.",
+  "secciones": [
+    {
+      "clave": "experiencia",
+      "titulo": "Experiencia Profesional",
+      "items": [
+        {
+          "titulo": "Puesto",
+          "organizacion": "Empresa",
+          "periodo": "Ene. 2025 – Dic. 2025",
+          "detalle": "Área · Modalidad",
+          "vinietas": ["Logro concreto, con la tecnología usada y el resultado."]
+        }
+      ]
+    },
+    { "clave": "proyectos", "titulo": "Proyectos", "items": [] },
+    { "clave": "logros", "titulo": "Hackatones y Competencias", "items": [] },
+    {
+      "clave": "educacion",
+      "titulo": "Educación",
+      "items": [{ "titulo": "Carrera", "organizacion": "Universidad", "periodo": "2020 – 2025", "vinietas": [] }]
+    },
+    { "clave": "formacion", "titulo": "Formación Complementaria", "items": [] }
+  ],
+  "habilidades": [{ "categoria": "Lenguajes", "items": "TypeScript, Python, SQL" }],
+  "idiomas": "Español: nativo · Inglés: intermedio"
+}

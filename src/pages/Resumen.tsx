@@ -68,7 +68,7 @@ export function Resumen({
       actualizacionId: actualizacion.id,
       asunto: datos.asunto,
       cuerpo: datos.cuerpo,
-      perfil: datos.perfil,
+      perfil: datos.perfil === 'adaptado' ? undefined : datos.perfil,
     })
     setRespondiendo(null)
     onCambio()

@@ -5,9 +5,13 @@ import type {
   ApiResponse,
   BorradorRespuesta,
   CVAlmacenado,
+  CVEstructurado,
   EstadoPostulacion,
   Oferta,
   PerfilCV,
+  PerfilEnvio,
+  Pregunta,
+  Preparacion,
   ResultadoSync,
 } from '@shared/types'
 
@@ -90,7 +94,7 @@ export const getOfertas = (): Promise<Oferta[]> => pedir<Oferta[]>('/api/ofertas
 
 export const patchOferta = (
   id: string,
-  cambios: { estado?: EstadoPostulacion; perfilEnviado?: PerfilCV; correoContacto?: string },
+  cambios: { estado?: EstadoPostulacion; perfilEnviado?: PerfilEnvio; correoContacto?: string },
 ): Promise<Oferta> =>
   pedir<Oferta>(`/api/ofertas/${id}`, { method: 'PATCH', body: JSON.stringify(cambios) })
 
@@ -137,6 +141,69 @@ export const generarBorradorRespuesta = (
     body: JSON.stringify({ tipo: 'respuesta', actualizacionId, instrucciones }),
   })
 
+/* ------------------------------ Preparación ----------------------------- */
+
+const rutaPreparacion = (ofertaId: string) => `/api/preparacion/${encodeURIComponent(ofertaId)}`
+
+export const getPreparacion = (ofertaId: string): Promise<Preparacion> =>
+  pedir<Preparacion>(rutaPreparacion(ofertaId))
+
+export const getCVBase = (ofertaId: string): Promise<CVEstructurado> =>
+  pedir<CVEstructurado>(`${rutaPreparacion(ofertaId)}?formato=base`)
+
+export const guardarPreparacion = (
+  ofertaId: string,
+  cambios: { descripcion?: string; cv?: CVEstructurado | null; preguntas?: Pregunta[] },
+): Promise<Preparacion> =>
+  pedir<Preparacion>(rutaPreparacion(ofertaId), { method: 'PUT', body: JSON.stringify(cambios) })
+
+/** Intenta leer la descripción desde el enlace de la oferta (falla con LinkedIn). */
+export const leerDescripcionOferta = (ofertaId: string): Promise<Preparacion> =>
+  pedir<Preparacion>(rutaPreparacion(ofertaId), {
+    method: 'POST',
+    body: JSON.stringify({ accion: 'descripcion' }),
+  })
+
+export const adaptarCV = (ofertaId: string, instrucciones?: string): Promise<Preparacion> =>
+  pedir<Preparacion>(rutaPreparacion(ofertaId), {
+    method: 'POST',
+    body: JSON.stringify({ accion: 'cv', instrucciones }),
+  })
+
+export const responderPreguntas = (
+  ofertaId: string,
+  preguntas: string[],
+  instrucciones?: string,
+): Promise<Preparacion> =>
+  pedir<Preparacion>(rutaPreparacion(ofertaId), {
+    method: 'POST',
+    body: JSON.stringify({ accion: 'respuestas', preguntas, instrucciones }),
+  })
+
+/**
+ * Descarga el PDF del CV adaptado. No sirve un enlace normal: la petición
+ * necesita la cabecera con la clave de acceso.
+ */
+export async function descargarCVAdaptado(ofertaId: string): Promise<void> {
+  const clave = leerClave()
+  const respuesta = await fetch(`${rutaPreparacion(ofertaId)}?formato=pdf`, {
+    headers: clave ? { [CABECERA_CLAVE]: clave } : {},
+  })
+  if (!respuesta.ok) {
+    const datos = (await respuesta.json().catch(() => null)) as ApiResponse<unknown> | null
+    throw new Error(datos && !datos.ok ? datos.error : `HTTP ${respuesta.status}`)
+  }
+  const nombre =
+    /filename="([^"]+)"/.exec(respuesta.headers.get('content-disposition') ?? '')?.[1] ??
+    'CV-adaptado.pdf'
+  const url = URL.createObjectURL(await respuesta.blob())
+  const enlace = document.createElement('a')
+  enlace.href = url
+  enlace.download = nombre
+  enlace.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 /* --------------------------------- Envío -------------------------------- */
 
 export interface ResultadoPostulacion {
@@ -147,7 +214,7 @@ export interface ResultadoPostulacion {
 
 export const postular = (envio: {
   ofertaId: string
-  perfil: PerfilCV
+  perfil: PerfilEnvio
   correoDestino: string
   asunto: string
   cuerpo: string

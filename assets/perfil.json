@@ -1,10 +1,23 @@
 {
-  "nombre": "Anderson Benites",
-  "titular": "Desarrollador Full-stack con foco en React, TypeScript y Node.js",
-  "anosExperiencia": 3,
-  "tecnologias": ["React", "TypeScript", "Node.js", "PostgreSQL", "Tailwind CSS", "Git"],
-  "ubicacion": "Lima, Perú",
+  "nombre": "Anderson Santiago Benites Yupanqui",
+  "titular": "Estudiante de Ingeniería de Sistemas Computacionales (UPN) y desarrollador de software: .NET, Angular, React, Spring Boot y FastAPI",
+  "anosExperiencia": 1,
+  "tecnologias": [
+    "C#",
+    ".NET (ASP.NET Core)",
+    "Java / Spring Boot",
+    "Python / FastAPI",
+    "TypeScript",
+    "Angular",
+    "React",
+    "SQL Server",
+    "Firebase",
+    "Azure",
+    "n8n",
+    "Git"
+  ],
+  "ubicacion": "Trujillo, La Libertad, Perú",
   "disponibilidad": "Inmediata, abierto a remoto e híbrido",
   "pretensionSalarial": "S/ 4,000 - S/ 5,500 mensuales",
-  "notasAdicionales": "Cuento con certificado único laboral y certificado de estudios vigentes. Inglés intermedio (lectura técnica fluida)."
+  "notasAdicionales": "Experiencia: pasantía de 320 horas como Programador de Sistemas en POLYLINE S.A.C. (ago.–nov. 2025) y desarrollo freelance en KoW Development (ene.–jul. 2026). Estudiante de UPN (2022–2027). Inglés A2. Cuento con certificado único laboral y certificado de estudios vigentes."
 }

@@ -1,7 +1,8 @@
-import { esPerfilValido, leerCV } from '../cv.js'
+import { archivoCVAdaptado } from '../cv-adaptado.js'
+import { esPerfilEnvioValido, leerCV } from '../cv.js'
 import { enviarCorreo } from '../gmail.js'
 import { fail, leerJson, metodoNoPermitido, ok, protegido } from '../http.js'
-import { actualizarOferta, obtenerOferta } from '../store.js'
+import { actualizarOferta, obtenerOferta, obtenerPreparacion } from '../store.js'
 
 const esCorreoValido = (valor: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)
 
@@ -26,8 +27,8 @@ export const postular = protegido(async (req) => {
   const textoCorreo = typeof cuerpo.cuerpo === 'string' ? cuerpo.cuerpo.trim() : ''
 
   if (!ofertaId) return fail(400, 'Falta ofertaId')
-  if (!esPerfilValido(cuerpo.perfil)) {
-    return fail(400, "Falta 'perfil' o no es válido (tech | general)")
+  if (!esPerfilEnvioValido(cuerpo.perfil)) {
+    return fail(400, "Falta 'perfil' o no es válido (tech | general | adaptado)")
   }
   if (!correoDestino || !esCorreoValido(correoDestino)) {
     return fail(400, 'correoDestino no es un email válido')
@@ -40,7 +41,11 @@ export const postular = protegido(async (req) => {
 
   // Leemos el CV antes de enviar: si falta el archivo, mejor fallar aquí que
   // mandar una postulación sin adjunto.
-  const cv = await leerCV(cuerpo.perfil)
+  // El CV adaptado no es un archivo: se genera ahora desde su preparación.
+  const cv =
+    cuerpo.perfil === 'adaptado'
+      ? await archivoCVAdaptado(oferta, await obtenerPreparacion(ofertaId))
+      : await leerCV(cuerpo.perfil)
 
   const { id: mensajeId } = await enviarCorreo({
     para: correoDestino,

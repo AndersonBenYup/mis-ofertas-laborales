@@ -1,0 +1,184 @@
+{
+  "nombre": "Anderson Santiago Benites Yupanqui",
+  "contacto": [
+    "Trujillo, La Libertad, Perú · +51 900664591 · benitesanderson2026@gmail.com",
+    "github.com/AndersonBenYup · linkedin.com/in/anderson-benites-06aa2239b · mi-perfil-web-kappa.vercel.app"
+  ],
+  "resumen": "Estudiante de Ingeniería de Sistemas Computacionales en la Universidad Privada del Norte (GPA 16/20), con certificación por competencias en Big Data Analyst. Fundador y Director de Proyecto de KoW Development, grupo de 15 estudiantes que desarrolla software a medida para empresas reales. Experiencia como Programador de Sistemas (pasantía en POLYLINE S.A.C.) y en proyectos de desarrollo web, de escritorio, migración a la nube (Azure), automatización con IA y visión computacional, con una invención en evaluación de patentabilidad. Busco oportunidades para innovar en el desarrollo de software y sistemas inteligentes.",
+  "secciones": [
+    {
+      "clave": "experiencia",
+      "titulo": "Experiencia Profesional",
+      "items": [
+        {
+          "titulo": "Desarrollador de Software / Director de Proyecto",
+          "organizacion": "KoW Development (Freelance)",
+          "periodo": "Ene. 2026 – Jul. 2026",
+          "detalle": "Desarrollo de software a medida para empresas, en equipo",
+          "vinietas": [
+            "Transportes Logísticos Baldomero S.A.C.: sistema web (Python/FastAPI y React) para optimizar costos operativos de flota, comparando el consumo real de combustible por chofer y ruta contra el promedio esperado, con optimización de rutas y alertas de mantenimiento preventivo/correctivo.",
+            "Transportes Logísticos Baldomero S.A.C.: módulo de web scraping que consulta precios de combustible de distintos proveedores según la ubicación y ruta del camión, para identificar el mejor precio disponible en tiempo real.",
+            "Chifa Pollería Alliker: sistema de Punto de Venta (POS) web para digitalizar la gestión de pedidos, ventas e inventario del restaurante (también su proyecto de investigación universitario).",
+            "Chifa Pollería Alliker: automatización de confirmación de reservas mediante un LLM que llama por teléfono al cliente y confirma la reserva, orquestado con n8n."
+          ]
+        },
+        {
+          "titulo": "Programador de Sistemas",
+          "organizacion": "POLYLINE S.A.C.",
+          "periodo": "Ago. 2025 – Nov. 2025",
+          "detalle": "Departamento de Sistemas · Pasantía · 320 horas",
+          "vinietas": [
+            "Implementé botones interactivos en el portal web corporativo integrando APIs REST internas y de terceros, junto con el front-end (HTML/CSS/JavaScript/Angular) y el backend asociado.",
+            "Desarrollé un panel informativo de noticias con filtros por categoría, búsqueda en tiempo real y scroll infinito, integrando APIs externas para la obtención y normalización de datos.",
+            "Integré un modelo de inteligencia artificial (DeepSeek) al chatbot de la empresa, configurando flujos de conversación, mapeo de intenciones y contexto persistente para mejorar la atención a usuarios.",
+            "Construí en Angular una aplicación web comercial para la venta de páginas web, chatbots, CRM y marketing con IA, integrando APIs de terceros para pagos y gestión de clientes.",
+            "Diseñé y desplegué múltiples páginas web a medida para distintos rubros de negocio (retail, servicios, gastronomía, tecnología) con HTML, CSS y JavaScript.",
+            "Desarrollé el backend empresarial con Spring Boot (Java) y Firebase, implementando servicios REST, endpoints seguros y pruebas de integración.",
+            "Automaticé el sistema de agenda de citas (vía chatbot y web), con registro en Google Sheets y notificaciones automáticas por correo al encargado."
+          ]
+        }
+      ]
+    },
+    {
+      "clave": "proyectos",
+      "titulo": "Proyectos",
+      "items": [
+        {
+          "titulo": "Optimización de Cosecha de Palta Hass",
+          "periodo": "2025 – 2026",
+          "detalle": "Proyecto propio · Agricultura de precisión",
+          "descripcion": "Sistema de visión por computadora que estima en campo la distribución de calibres de un lote de palta Hass. Recorriendo la hilera en video, detecta y sigue cada fruto para contarlo una sola vez, lo clasifica en las tres categorías comerciales de la NTP 011.018 (Primera ≥180 g, Segunda 120–180 g, Tercera <120 g) y devuelve el reparto porcentual del lote y la recomendación de cosechar o esperar. YOLOv11 · BoT-SORT · FastAPI · React · Firestore · Railway y Netlify.",
+          "vinietas": [
+            "Patente: invención derivada en evaluación de patentabilidad — \"Dispositivo aéreo de captura óptica estereoscópica para la inspección de frutos en dosel agrícola\", Patentatón 2026-2, CATI-UPN (nov. 2026)."
+          ]
+        },
+        {
+          "titulo": "Sistema de Recursos Humanos — Gobierno Regional La Libertad",
+          "periodo": "2026",
+          "detalle": "Evolución de software · Proyecto universitario sobre un sistema real",
+          "descripcion": "Evolución, mediante ingeniería inversa, del sistema de escritorio de la Oficina de RR.HH. a un sistema web desplegado en Microsoft Azure, con su base de datos SQL Server migrada también a Azure. Stack: .NET 10 · Tailwind CSS · SQL Server (T-SQL) · Microsoft Azure.",
+          "vinietas": []
+        },
+        {
+          "titulo": "Aut-SaleStreaming — Automatización de ventas de streaming",
+          "periodo": "2026",
+          "detalle": "Proyecto propio · aut-sale-streaming.vercel.app",
+          "descripcion": "Sistema que automatiza de punta a punta la venta de membresías de streaming: gestión de cuentas, cobros, renovación de membresías y atención al cliente por WhatsApp. TypeScript · Vercel.",
+          "vinietas": []
+        },
+        {
+          "titulo": "Radio-Enlace ESP32-LoRa",
+          "detalle": "Curso de Redes Inalámbricas y Telecomunicaciones",
+          "descripcion": "Radioenlace con ESP32 y LoRa para chat entre laptops sin internet, con persistencia local y un dashboard de monitoreo del enlace.",
+          "vinietas": []
+        },
+        {
+          "titulo": "Sistemas de Ventas con C# y SQL Server",
+          "vinietas": [
+            "Santa Eulalia del Norte Distribuciones S.A.C.: plataforma web de ventas y pedidos (ASP.NET Core y JavaScript) con módulos para clientes (compras online) y empleados (ventas y usuarios).",
+            "Bodega Andre S.A.C.: aplicación de escritorio (.NET Framework, WinForms/WPF) para la gestión de ventas, stock e inventario de abarrotes."
+          ]
+        }
+      ]
+    },
+    {
+      "clave": "logros",
+      "titulo": "Hackatones y Competencias",
+      "items": [
+        {
+          "titulo": "AgroTech Challenge 2026 — Perú Tech Week",
+          "periodo": "Oct. 2026",
+          "detalle": "Universidad Privada del Norte, sede San Isidro · Equipo KoW Development",
+          "descripcion": "Presentamos una solución que integra la estimación de calibre y la detección de enfermedades de la palta Hass, los dos criterios que determinan su clasificación, como propuesta tecnológica para un agro sostenible.",
+          "vinietas": []
+        },
+        {
+          "titulo": "Hackatón UPN × BCP 2026 — Reto \"Respetar las reglas\"",
+          "periodo": "Nov. 2026",
+          "detalle": "Participación · Cola Justa · bcphackaton.netlify.app",
+          "descripcion": "Plataforma web para que respetar la cola en las agencias del banco sea lo más fácil: el cliente escanea un QR, recibe un turno visible y gana puntos al ser atendido en orden (más si cede su lugar a un adulto mayor o gestante); la pantalla de la agencia muestra la cola y el % de respeto en vivo, y un panel de gestión muestra el ranking de agencias. TypeScript · Netlify.",
+          "vinietas": []
+        }
+      ]
+    },
+    {
+      "clave": "educacion",
+      "titulo": "Educación",
+      "items": [
+        {
+          "titulo": "Ingeniería de Sistemas Computacionales",
+          "organizacion": "Universidad Privada del Norte",
+          "periodo": "2022 – 2027",
+          "vinietas": [
+            "Certificación por competencias: Big Data Analyst (junio 2026) — Bases de Datos, Bases de Datos Avanzadas y Big Data."
+          ]
+        }
+      ]
+    },
+    {
+      "clave": "formacion",
+      "titulo": "Formación Complementaria",
+      "items": [
+        {
+          "titulo": "Wadhwani Foundation: Ignite Bootcamp – Venture Idea Development (10 h)",
+          "periodo": "Noviembre, 2026",
+          "detalle": "Wadhwani Global Entrepreneur · ideación, prototipado, modelado de negocios y planificación financiera",
+          "vinietas": []
+        },
+        {
+          "titulo": "Oracle Academy: Java Programming",
+          "periodo": "Diciembre, 2025",
+          "detalle": "Oracle Academy / Universidad Privada del Norte",
+          "vinietas": []
+        },
+        {
+          "titulo": "Curso Cisco CCNA: Fundamentos de Conmutación, Enrutamiento y Redes Inalámbricas",
+          "periodo": "Diciembre, 2025",
+          "detalle": "Ministerio de Trabajo y Promoción del Empleo (MTPE) / Grupo Romero",
+          "vinietas": []
+        },
+        {
+          "titulo": "Oracle Academy: Database Programming with SQL",
+          "periodo": "Julio, 2025",
+          "detalle": "Oracle Academy / Universidad Privada del Norte",
+          "vinietas": []
+        },
+        {
+          "titulo": "Curso de Análisis Financiero",
+          "periodo": "Julio, 2025",
+          "detalle": "Ministerio de Trabajo y Promoción del Empleo (MTPE) / Grupo Romero",
+          "vinietas": []
+        },
+        {
+          "titulo": "Certificados Cisco: Ciencia de Datos, Internet de las Cosas, Conciencia Digital y Ciberseguridad",
+          "periodo": "2022 – 2024",
+          "detalle": "Cisco Networking Academy",
+          "vinietas": []
+        },
+        {
+          "titulo": "Certificado de Excel Intermedio",
+          "periodo": "Febrero, 2024",
+          "detalle": "Ministerio de Trabajo y Promoción del Empleo (MTPE) / Grupo Romero",
+          "vinietas": []
+        }
+      ]
+    }
+  ],
+  "habilidades": [
+    { "categoria": "Lenguajes", "items": "C#, Java, Python, TypeScript, JavaScript, SQL (T-SQL)" },
+    {
+      "categoria": "Frameworks",
+      "items": ".NET (ASP.NET Core, .NET 10, WinForms/WPF), Angular, React, Spring Boot, FastAPI, Tailwind"
+    },
+    {
+      "categoria": "IA y Automatización",
+      "items": "YOLOv11, BoT-SORT (visión computacional), integración de LLMs (DeepSeek), n8n, web scraping"
+    },
+    { "categoria": "Nube y Despliegue", "items": "Microsoft Azure, Firebase, Vercel, Railway, Netlify" },
+    {
+      "categoria": "Bases de Datos y Herramientas",
+      "items": "SQL Server, MySQL, Firestore, Git, Power BI, Google Colab, VS Code"
+    }
+  ],
+  "idiomas": "Español: nativo · Inglés: A2 (Universidad Privada del Norte / WeTalk, 2026)"
+}

@@ -8,7 +8,7 @@
 
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import type { CVAlmacenado, PerfilCV } from '../shared/types.js'
+import type { CVAlmacenado, PerfilCV, PerfilEnvio } from '../shared/types.js'
 
 /** Carpeta de los CVs, relativa a la raíz del proyecto. */
 const CARPETA_CV = 'assets/cv'
@@ -41,7 +41,7 @@ interface DefinicionPerfil {
 export const PERFILES: readonly DefinicionPerfil[] = [
   {
     perfil: 'tech',
-    nombreBase: 'CV-Benites-Yupanqui-Anderson-Santiago-FH',
+    nombreBase: 'CV-Anderson-Benites-Yupanqui-FH',
     descripcion: 'CV formato Harvard — empresas de tecnología',
   },
   {
@@ -61,6 +61,10 @@ export interface ArchivoCV {
 
 export const esPerfilValido = (valor: unknown): valor is PerfilCV =>
   typeof valor === 'string' && PERFILES.some((p) => p.perfil === valor)
+
+/** Como `esPerfilValido`, pero admite también el CV adaptado a la oferta. */
+export const esPerfilEnvioValido = (valor: unknown): valor is PerfilEnvio =>
+  valor === 'adaptado' || esPerfilValido(valor)
 
 const carpetaAbsoluta = (): string => path.join(process.cwd(), CARPETA_CV)
 

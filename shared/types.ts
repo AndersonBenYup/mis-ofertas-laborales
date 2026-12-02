@@ -29,6 +29,79 @@ export interface CVAlmacenado {
   bytes: number | null
 }
 
+/**
+ * Qué CV se adjunta al postular: uno de los PDF fijos de `assets/cv/` o el
+ * CV adaptado a la oferta, que se genera en el momento desde su preparación.
+ */
+export type PerfilEnvio = PerfilCV | 'adaptado'
+
+/* -------------------------------------------------------------------------- */
+/*                         CV estructurado (adaptable)                        */
+/* -------------------------------------------------------------------------- */
+
+/** Un puesto, proyecto, estudio o curso del CV. */
+export interface ItemCV {
+  /** Puesto, nombre del proyecto, carrera o curso. Fijo: la IA no lo cambia. */
+  titulo: string
+  /** Empresa, universidad o institución. Fijo. */
+  organizacion?: string
+  /** Fechas tal y como aparecen en el CV. Fijo. */
+  periodo?: string
+  /** Línea secundaria en cursiva (modalidad, área, enlace). Fijo. */
+  detalle?: string
+  /** Párrafo descriptivo. La IA puede reescribirlo. */
+  descripcion?: string
+  /** Logros o tareas. La IA puede reescribirlos, reordenarlos o quitarlos. */
+  vinietas: string[]
+}
+
+export type ClaveSeccion = 'experiencia' | 'proyectos' | 'logros' | 'educacion' | 'formacion'
+
+export interface SeccionCV {
+  clave: ClaveSeccion
+  titulo: string
+  items: ItemCV[]
+}
+
+export interface CategoriaHabilidades {
+  categoria: string
+  /** Lista separada por comas. */
+  items: string
+}
+
+/**
+ * El CV en datos. El base vive en `assets/cv-base.json`; cada oferta guarda su
+ * copia adaptada, que es la que se convierte en PDF.
+ */
+export interface CVEstructurado {
+  nombre: string
+  /** Líneas de contacto bajo el nombre (ciudad, teléfono, correo, enlaces). */
+  contacto: string[]
+  resumen: string
+  secciones: SeccionCV[]
+  habilidades: CategoriaHabilidades[]
+  idiomas: string
+}
+
+/** Una pregunta o paso que pide la oferta, con la respuesta del candidato. */
+export interface Pregunta {
+  pregunta: string
+  respuesta: string
+}
+
+/** Todo lo preparado para postular a una oferta concreta. */
+export interface Preparacion {
+  ofertaId: string
+  /** Descripción completa de la oferta, leída de la web o pegada a mano. */
+  descripcion: string
+  fuenteDescripcion?: 'auto' | 'pegada'
+  /** CV adaptado a esta oferta, o `null` si aún no se adaptó. */
+  cv: CVEstructurado | null
+  preguntas: Pregunta[]
+  /** Última modificación, en ISO 8601, o `null` si nunca se guardó. */
+  actualizada: string | null
+}
+
 /* -------------------------------------------------------------------------- */
 /*                                   Ofertas                                  */
 /* -------------------------------------------------------------------------- */
@@ -56,14 +129,16 @@ export interface Oferta {
   /** Fecha del correo que la trajo, en ISO 8601. */
   fechaDeteccion: string
   estado: EstadoPostulacion
-  /** Perfil de CV enviado, si ya se postuló. */
-  perfilEnviado?: PerfilCV
+  /** CV enviado, si ya se postuló. */
+  perfilEnviado?: PerfilEnvio
   /** Fecha de envío de la postulación, en ISO 8601. */
   fechaPostulacion?: string
   /** ID del mensaje de Gmail del que se extrajo. */
   mensajeId: string
   /** Correo de contacto, si se pudo detectar. */
   correoContacto?: string
+  /** `true` si ya tiene un CV adaptado guardado en su preparación. */
+  cvAdaptado?: boolean
 }
 
 /* -------------------------------------------------------------------------- */
@@ -164,7 +239,7 @@ export interface ResultadoSync {
 /** Petición para postular a una oferta enviando un CV. */
 export interface EnvioPostulacion {
   ofertaId: string
-  perfil: PerfilCV
+  perfil: PerfilEnvio
   correoDestino: string
   asunto: string
   cuerpo: string

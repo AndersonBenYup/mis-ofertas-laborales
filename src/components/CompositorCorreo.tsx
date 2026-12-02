@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { BorradorRespuesta, CVAlmacenado, PerfilCV } from '@/types'
+import type { BorradorRespuesta, CVAlmacenado, PerfilEnvio } from '@/types'
 
 export interface DatosEnvio {
   asunto: string
   cuerpo: string
   correoDestino: string
-  perfil?: PerfilCV
+  perfil?: PerfilEnvio
 }
 
 interface Props {
@@ -19,6 +19,11 @@ interface Props {
   cvs: CVAlmacenado[]
   /** `true` si adjuntar CV es obligatorio (postulación) o no (respuesta). */
   cvObligatorio: boolean
+  /**
+   * Nombre del CV adaptado a la oferta, si existe. Aparece como primera opción
+   * y queda elegido por defecto: es el que mejor encaja con la oferta.
+   */
+  cvAdaptado?: string
   /**
    * Pide el borrador a la IA nada más abrir, sin esperar a que pulses nada.
    * Así el flujo normal se reduce a leer y enviar.
@@ -42,6 +47,7 @@ export function CompositorCorreo({
   correoEditable,
   cvs,
   cvObligatorio,
+  cvAdaptado,
   autoGenerar = false,
   onGenerar,
   onEnviar,
@@ -53,8 +59,8 @@ export function CompositorCorreo({
   const [asunto, setAsunto] = useState('')
   const [cuerpo, setCuerpo] = useState('')
   const [instrucciones, setInstrucciones] = useState('')
-  const [perfil, setPerfil] = useState<PerfilCV | ''>(
-    cvObligatorio ? (disponibles[0]?.perfil ?? '') : '',
+  const [perfil, setPerfil] = useState<PerfilEnvio | ''>(
+    cvAdaptado ? 'adaptado' : cvObligatorio ? (disponibles[0]?.perfil ?? '') : '',
   )
   const [generando, setGenerando] = useState(autoGenerar)
   const [enviando, setEnviando] = useState(false)
@@ -237,13 +243,21 @@ export function CompositorCorreo({
               CV adjunto {cvObligatorio ? '' : '(opcional)'}
             </legend>
 
-            {disponibles.length === 0 ? (
+            {disponibles.length === 0 && !cvAdaptado ? (
               <p className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-200">
                 No hay ningún CV subido. Añade tus archivos en{' '}
                 <code className="font-mono text-xs">assets/cv/</code> y vuelve a desplegar.
               </p>
             ) : (
               <div className="grid gap-2">
+                {cvAdaptado && (
+                  <OpcionCV
+                    activa={perfil === 'adaptado'}
+                    onSelect={() => setPerfil('adaptado')}
+                    titulo="CV adaptado a esta oferta"
+                    detalle={cvAdaptado}
+                  />
+                )}
                 {!cvObligatorio && (
                   <OpcionCV
                     activa={perfil === ''}

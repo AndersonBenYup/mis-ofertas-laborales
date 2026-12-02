@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { CompositorCorreo, type DatosEnvio } from '@/components/CompositorCorreo'
 import { EtiquetaEstado } from '@/components/EtiquetaEstado'
 import { Filtros } from '@/components/Filtros'
+import { PanelPostulacion } from '@/components/PanelPostulacion'
 import * as api from '@/lib/api'
 import { diaMes } from '@/lib/fechas'
 import type { CVAlmacenado, EstadoPostulacion, Oferta } from '@/types'
@@ -67,19 +67,6 @@ export function Ofertas({ ofertas, cvs, onCambio, filtroInicial = 'nueva' }: Pro
     onCambio()
   }
 
-  const enviarPostulacion = async (oferta: Oferta, datos: DatosEnvio) => {
-    if (!datos.perfil) throw new Error('Elige qué CV adjuntar')
-    await api.postular({
-      ofertaId: oferta.id,
-      perfil: datos.perfil,
-      correoDestino: datos.correoDestino,
-      asunto: datos.asunto,
-      cuerpo: datos.cuerpo,
-    })
-    setPostulando(null)
-    onCambio()
-  }
-
   return (
     <div className="space-y-5">
       <Filtros opciones={opciones} activo={filtro} onCambiar={setFiltro} />
@@ -126,6 +113,9 @@ export function Ofertas({ ofertas, cvs, onCambio, filtroInicial = 'nueva' }: Pro
 
               <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-noche-500">
                 {oferta.ubicacion && <span>{oferta.ubicacion}</span>}
+                {oferta.cvAdaptado && !oferta.perfilEnviado && (
+                  <span className="text-brand-300/90">CV adaptado ✓</span>
+                )}
                 {oferta.perfilEnviado && (
                   <span className="text-emerald-300/80">CV enviado: {oferta.perfilEnviado}</span>
                 )}
@@ -147,7 +137,7 @@ export function Ofertas({ ofertas, cvs, onCambio, filtroInicial = 'nueva' }: Pro
                   className="boton-principal px-3.5 py-2"
                 >
                   <span aria-hidden>✦</span>
-                  Postular
+                  {oferta.cvAdaptado ? 'Continuar' : 'Preparar y postular'}
                 </button>
                 <select
                   value={oferta.estado}
@@ -170,18 +160,11 @@ export function Ofertas({ ofertas, cvs, onCambio, filtroInicial = 'nueva' }: Pro
       )}
 
       {postulando && (
-        <CompositorCorreo
-          titulo="Postular a la oferta"
-          subtitulo={`${postulando.puesto} — ${postulando.empresa}`}
-          correoDestino={postulando.correoContacto ?? ''}
-          correoEditable
+        <PanelPostulacion
+          // La oferta se busca en la lista actual para ver su estado al día.
+          oferta={ofertas.find((o) => o.id === postulando.id) ?? postulando}
           cvs={cvs}
-          cvObligatorio
-          autoGenerar
-          onGenerar={(instrucciones) =>
-            api.generarBorradorPostulacion(postulando.id, instrucciones)
-          }
-          onEnviar={(datos) => enviarPostulacion(postulando, datos)}
+          onCambio={onCambio}
           onCerrar={() => setPostulando(null)}
         />
       )}

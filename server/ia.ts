@@ -1,10 +1,11 @@
 /**
  * Cliente de OpenRouter (API compatible con OpenAI) sobre `fetch`.
  *
- * Se usa para dos cosas:
+ * Se usa para:
  *  1. Extraer ofertas estructuradas del texto de los correos de alerta, que es
  *     mucho más fiable que aplicar regex al HTML de LinkedIn/Computrabajo.
- *  2. Redactar borradores de respuesta a RRHH.
+ *  2. Redactar borradores de correo, adaptar el CV a cada oferta y responder
+ *     las preguntas que piden algunas postulaciones.
  *
  * OpenRouter da acceso a muchos modelos con una sola clave: el modelo se elige
  * con la variable OPENROUTER_MODEL sin tocar código.
@@ -15,14 +16,24 @@ import { opcional, requerido } from './env.js'
 const API_URL = 'https://openrouter.ai/api/v1/chat/completions'
 
 /**
- * Modelo por defecto: rápido y barato, suficiente para extraer y redactar, y
- * compatible con salidas estructuradas (`response_format: json_schema`).
+ * Modelo por defecto: `openrouter/free`, un enrutador que en cada llamada elige
+ * un modelo gratuito disponible y que admite salidas estructuradas.
  *
- * Una sincronización procesa hasta 25 correos y cada alerta cuesta una
- * llamada, así que conviene un modelo económico. Si eliges otro, comprueba en
- * https://openrouter.ai/models que admita "structured outputs".
+ * Condiciones de los modelos gratuitos de OpenRouter:
+ *  - ~50 peticiones al día (1000 si la cuenta compró alguna vez 10 $ de saldo).
+ *    Una sincronización gasta una por correo de alerta: por eso SYNC_MAX_CORREOS
+ *    es 15 por defecto.
+ *  - Hay que permitirlos en https://openrouter.ai/settings/privacy: sus
+ *    proveedores pueden registrar los datos enviados (tu CV y tus correos).
+ *
+ * Para fijar uno concreto, usa OPENROUTER_MODEL (p. ej.
+ * `nvidia/nemotron-3.5-lightning:free`). Si no admite salidas estructuradas,
+ * `limpiarJson` rescata el JSON igualmente.
  */
-const MODELO_POR_DEFECTO = 'google/gemini-3.5-flash-lite'
+const MODELO_POR_DEFECTO = 'openrouter/free'
+
+/** Tope de tokens de salida: un CV adaptado completo cabe holgado en esto. */
+const MAX_TOKENS = 6000
 
 /** JSON Schema (subconjunto compatible con el modo `strict` de OpenAI). */
 export interface EsquemaJson {
@@ -51,12 +62,13 @@ async function generar(
     headers: {
       'content-type': 'application/json',
       authorization: `Bearer ${requerido('OPENROUTER_API_KEY')}`,
-      // Cabeceras opcionales de OpenRouter: identifican la app en su panel.
+      // Cabecera opcional de OpenRouter: identifica la app en su panel.
       'x-title': 'Mis Ofertas Laborales',
     },
     body: JSON.stringify({
       model: modelo(),
       messages: [{ role: 'user', content: prompt }],
+      max_tokens: MAX_TOKENS,
       ...opciones,
     }),
   })
@@ -69,15 +81,16 @@ async function generar(
   }
 
   if (!respuesta.ok || datos.error) {
+    const estado = respuesta.ok ? Number(datos.error?.code) || 500 : respuesta.status
     const detalle = datos.error?.message ?? 'error desconocido'
     const pistas: Record<number, string> = {
       400: ` — revisa que el modelo "${modelo()}" exista y admita salidas estructuradas`,
       401: ' — la OPENROUTER_API_KEY no es válida',
-      402: ' — no te queda saldo en OpenRouter',
-      404: ` — el modelo "${modelo()}" no existe; cambia OPENROUTER_MODEL`,
-      429: ' — límite de peticiones alcanzado, inténtalo en un rato',
+      402: ' — no te queda saldo en OpenRouter (o el modelo elegido no es gratuito)',
+      404: ` — el modelo "${modelo()}" no existe, o no permitiste los modelos gratuitos en https://openrouter.ai/settings/privacy`,
+      429: ' — alcanzaste el límite de los modelos gratuitos (unas 50 peticiones al día). Inténtalo más tarde o mañana',
     }
-    throw new Error(`OpenRouter ${respuesta.status}: ${detalle}${pistas[respuesta.status] ?? ''}`)
+    throw new Error(`OpenRouter ${estado}: ${detalle}${pistas[estado] ?? ''}`)
   }
 
   const mensaje = datos.choices?.[0]?.message
@@ -89,12 +102,15 @@ async function generar(
 }
 
 /**
- * Algunos modelos envuelven el JSON en un bloque ```json … ``` aunque se les
- * pida JSON puro. Se quita el envoltorio antes de parsear.
+ * Algunos modelos envuelven el JSON en un bloque ```json … ``` o lo preceden
+ * de texto aunque se les pida JSON puro. Se aísla el objeto antes de parsear.
  */
 function limpiarJson(texto: string): string {
   const bloque = texto.match(/```(?:json)?\s*([\s\S]*?)```/)
-  return (bloque ? bloque[1] : texto).trim()
+  const candidato = (bloque ? bloque[1] : texto).trim()
+  const inicio = candidato.indexOf('{')
+  const fin = candidato.lastIndexOf('}')
+  return inicio !== -1 && fin > inicio ? candidato.slice(inicio, fin + 1) : candidato
 }
 
 /**
@@ -115,7 +131,7 @@ export async function generarJson<T>(
         type: 'json_schema',
         json_schema: { name: nombre, strict: true, schema: esquema },
       },
-      // Temperatura baja: extraer datos es una tarea determinista, no creativa.
+      // Temperatura baja: extraer y adaptar datos no es una tarea creativa.
       temperature: 0.1,
     },
   )

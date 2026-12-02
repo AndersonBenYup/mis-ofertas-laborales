@@ -82,8 +82,9 @@ async function posicionEnHilo(mensaje: MensajeGmail): Promise<PosicionEnHilo> {
   }
 }
 
-/** Tope de correos por sincronización: cada alerta cuesta una llamada a la IA. */
-const MAXIMO_POR_DEFECTO = 25
+/** Tope de correos por sincronización: cada alerta cuesta una llamada a la IA, y los
+ * modelos gratuitos permiten unas 50 al día. */
+const MAXIMO_POR_DEFECTO = 15
 
 /**
  * Borra de la bandeja las actualizaciones cuyo remitente eres tú.

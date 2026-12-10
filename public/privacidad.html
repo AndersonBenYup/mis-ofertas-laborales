@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Política de privacidad · Mis Ofertas Laborales</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.6; color: #1f2937; }
+      h1 { font-size: 1.6rem; }
+      h2 { font-size: 1.15rem; margin-top: 2rem; }
+      code { background: #f3f4f6; padding: 0 .25rem; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <h1>Política de privacidad</h1>
+    <p>Última actualización: 9 de diciembre de 2026.</p>
+
+    <p>
+      <strong>Mis Ofertas Laborales</strong> es una aplicación de uso personal. Su único usuario es
+      la persona que la desarrolló y la utiliza con su propia cuenta de Google. No está abierta al
+      público ni ofrece registro a terceros.
+    </p>
+
+    <h2>Datos a los que accede</h2>
+    <p>La app solicita únicamente estos permisos de Gmail:</p>
+    <ul>
+      <li><code>gmail.readonly</code>: leer las alertas de empleo y las respuestas de empresas.</li>
+      <li><code>gmail.send</code>: enviar las postulaciones y respuestas que el usuario aprueba.</li>
+    </ul>
+    <p>No borra, archiva ni modifica correos, ni cambia etiquetas.</p>
+
+    <h2>Cómo se usan los datos</h2>
+    <ul>
+      <li>Se extraen de los correos las ofertas laborales y el estado de las postulaciones.</li>
+      <li>
+        Se guarda un resumen de esas ofertas en una base de datos privada (Upstash Redis) asociada a
+        la app.
+      </li>
+      <li>
+        Fragmentos del texto de los correos pueden enviarse a un proveedor de IA (OpenRouter) solo
+        para clasificar ofertas y redactar borradores.
+      </li>
+    </ul>
+
+    <h2>Lo que no se hace</h2>
+    <ul>
+      <li>No se venden ni se comparten datos con terceros para publicidad.</li>
+      <li>No se usan los datos de Gmail para entrenar modelos de IA generalizados.</li>
+      <li>No hay personas ajenas al propietario de la cuenta con acceso a los datos.</li>
+    </ul>
+    <p>
+      El uso de la información recibida de las API de Google cumple la
+      <a href="https://developers.google.com/terms/api-services-user-data-policy"
+        >Política de datos de usuario de los servicios de API de Google</a
+      >, incluidos los requisitos de uso limitado.
+    </p>
+
+    <h2>Revocar el acceso</h2>
+    <p>
+      El acceso se puede retirar en cualquier momento desde
+      <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
+    </p>
+
+    <p><a href="/">Volver a la app</a> · <a href="/terminos.html">Condiciones del servicio</a></p>
+  </body>
+</html>

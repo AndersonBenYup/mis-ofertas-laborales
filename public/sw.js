@@ -55,6 +55,12 @@ self.addEventListener('fetch', (evento) => {
 
   // Navegación: si hay red, manda la red. Si no, el index guardado — la app
   // arranca y ya avisará ella de que no pudo cargar los datos.
+  // Las páginas legales (privacidad, términos) son HTML sueltos: se dejan pasar
+  // a la red tal cual para no guardarlas en lugar del index de la app.
+  if (peticion.mode === 'navigate' && /\.html$/.test(url.pathname) && url.pathname !== '/index.html') {
+    return
+  }
+
   if (peticion.mode === 'navigate') {
     evento.respondWith(
       fetch(peticion)
